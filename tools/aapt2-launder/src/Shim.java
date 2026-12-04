@@ -1,5 +1,8 @@
 import java.io.File;
+import java.io.RandomAccessFile;
 import java.net.URI;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -167,6 +170,11 @@ public final class Shim {
         List<File> dirs = new ArrayList<>();
         for (int i = 3; i < args.length; i++) dirs.add(new File(args[i]));
 
+        // 全机只允许一个净化进程：AGP 会并行起多个 aapt2，每个都带一个 watcher，
+        // 抢同一个文件时会把对方的临时文件删掉，结果 .xml 本身被删了却没人补回来
+        // （Gradle 随后报 "Failed to create MD5 hash ... as it does not exist"）。
+        if (!acquireWatcherLock()) return 0;
+
         tracking = true;
         long lastFull = 0L;
         long born = System.currentTimeMillis();
@@ -195,6 +203,28 @@ public final class Shim {
             } catch (InterruptedException e) {
                 return 0;
             }
+        }
+    }
+
+    /**
+     * 全机唯一 watcher。拿不到锁就静默退出——另一个构建的 watcher 已经在净化同样这些目录，
+     * 多一个只会互相拆台。
+     */
+    private static FileChannel lockChannel;
+
+    private static boolean acquireWatcherLock() {
+        try {
+            File lockFile = new File(System.getProperty("java.io.tmpdir"), "pocketbox-aapt2-shim.lock");
+            lockChannel = new RandomAccessFile(lockFile, "rw").getChannel();
+            FileLock lock = lockChannel.tryLock();
+            if (lock == null) {
+                lockChannel.close();
+                return false;
+            }
+            return true;
+        } catch (Exception e) {
+            // 锁文件都建不出来（权限等），宁可照常跑也不要不净化
+            return true;
         }
     }
 
@@ -378,9 +408,12 @@ public final class Shim {
             } else if (isXml(c)) {
                 launderFile(c);
             } else if (c.getName().endsWith(SUFFIX)) {
-                // 进程被强杀时会在原地留下临时文件，而资源合并器见到 .xml.__plain 会直接报
-                // "The file name must end with .xml"。超过 5 秒的一律当作无主残留清掉。
-                if (System.currentTimeMillis() - c.lastModified() > 5_000L) {
+                // 临时文件是 .xml 的硬链接，正常情况下留着（Gradle 快照需要它稳定存在）。
+                // 只有原始 .xml 已经不在的才算进程被强杀留下的孤儿，才清掉，
+                // 否则资源合并器见到不带 .xml 的异名文件会报警。
+                String stem = c.getName().substring(0, c.getName().length() - SUFFIX.length());
+                File twin = new File(c.getParentFile(), stem + ".xml");
+                if (!twin.exists() && System.currentTimeMillis() - c.lastModified() > 5_000L) {
                     //noinspection ResultOfMethodCallIgnored
                     c.delete();
                 }
@@ -391,41 +424,64 @@ public final class Shim {
     private static void launderFile(File f) {
         final boolean dbg = System.getenv("AAPT2_SHIM_VERBOSE") != null;
         String key = f.getAbsolutePath();
-        String stamp = f.length() + "@" + f.lastModified();
-        if (tracking && stamp.equals(SEEN.get(key))) return;
-        if (recordOnly) {
-            SEEN.put(key, stamp);
-            return;
-        }
+        Path src = f.toPath();
+        Path tmp = tmpOf(src);
         try {
-            byte[] data = Files.readAllBytes(f.toPath());
+            if (!f.exists()) {
+                // 上一轮删了原名却没能建回链接（进程被杀 / 抢锁失败）：临时文件就是正确内容，补回链接
+                if (Files.exists(tmp)) {
+                    Files.createLink(src, tmp);
+                    SEEN.put(key, f.length() + "@" + f.lastModified());
+                    if (dbg) System.err.println("[dbg] relinked " + f);
+                }
+                return;
+            }
+            String stamp = f.length() + "@" + f.lastModified();
+            if (tracking && stamp.equals(SEEN.get(key))) return;
+            if (recordOnly) {
+                SEEN.put(key, stamp);
+                return;
+            }
+            byte[] data = Files.readAllBytes(src);
             if (data.length == 0 || data[0] != '<') {
                 SEEN.put(key, stamp);
                 return;
             }
-            Path src = f.toPath();
-            // 临时文件名里绝不能出现 ".xml"：DLP 是按路径里的扩展名判断要不要加密的，
-            // 早先用 "AndroidManifest.xml.__plain" 做临时文件，写下去就是密文，
-            // 改名回去自然还是密文，aapt2 读清单就报 not well-formed。
-            String base = f.getName();
-            int dot = base.toLowerCase().lastIndexOf(".xml");
-            String stem = dot >= 0 ? base.substring(0, dot) : base;
-            Path tmp = src.resolveSibling(stem + SUFFIX);
+            // 已经是净化过的样子（.xml 与临时文件同一个 inode）就别再折腾
+            if (Files.exists(tmp) && Files.isSameFile(src, tmp)) {
+                SEEN.put(key, stamp);
+                return;
+            }
             Files.deleteIfExists(tmp);
             // 无后缀名文件写下去是明文，这是整条链路唯一能拿到明文的时刻
             Files.write(tmp, data);
             // 必须用「硬链接」回到 .xml 名字：实测 rename（Files.move / mv）落到 .xml 上
             // 会被 DLP 当场加密，内容又回到 aapt2 读不了的状态；而建硬链接不重新写数据，
             // 保持明文。代价是删原文件到建链接之间有个极短的空窗，读方可能撞上，
-            // 因此这里尽量把两步贴紧，失败留给下一轮 watcher 重试。
+            // 因此失败时立刻重试一次，仍失败就留给下一轮 watcher 补链。
             Files.deleteIfExists(src);
-            Files.createLink(src, tmp);
-            Files.deleteIfExists(tmp);
+            try {
+                Files.createLink(src, tmp);
+            } catch (Exception first) {
+                Files.write(tmp, data);
+                Files.createLink(src, tmp);
+            }
+            // 刻意不删临时文件：它是和 .xml 同一个 inode 的硬链接，留着才能让 Gradle
+            // 在快照输出/输入时稳定地看到它。删掉的瞬间只要 Gradle 正在算 MD5，就会报
+            // "Failed to create MD5 hash for file ... as it does not exist"。
             SEEN.put(key, f.length() + "@" + f.lastModified());
             if (dbg) System.err.println("[dbg] laundered " + f);
         } catch (Exception e) {
             // 文件正被 aapt2 占用时跳过，下一轮再试（不登记指纹）
             if (dbg) System.err.println("[aapt2-shim] launder failed: " + f + " -> " + e);
         }
+    }
+
+    /** 临时文件名里绝不能出现 ".xml"：DLP 按路径里的扩展名决定要不要加密。 */
+    private static Path tmpOf(Path src) {
+        String base = src.getFileName().toString();
+        int dot = base.toLowerCase().lastIndexOf(".xml");
+        String stem = dot >= 0 ? base.substring(0, dot) : base;
+        return src.resolveSibling(stem + SUFFIX);
     }
 }

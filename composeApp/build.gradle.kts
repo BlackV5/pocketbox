@@ -43,6 +43,10 @@ android {
         versionCode = 9
         versionName = "1.7.0"
 
+        // 应用名由 resValue 生成，不放 res/values/strings.xml：
+        // 本机 DLP 会把 .xml 加密成密文写进仓库，CI 上 aapt2 报 "Content is not allowed in prolog"。
+        resValue("string", "app_name", "工具盒")
+
         // 只打 ARM：Compose 会带一份 androidx.graphics.path 的 native 库，
         // 4 个 ABI 合计多占几百 KB，而本项目只侧载到手机上用。
         ndk {

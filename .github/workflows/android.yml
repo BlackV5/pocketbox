@@ -53,6 +53,27 @@ jobs:
           echo "--- 已安装 platforms ---"
           ls "$SDK/platforms" || true
 
+      - name: Verify sources are plaintext
+        # 开发机的文档加密代理会把某些文件写成密文（魔数 E-SafeNet），
+        # 提交后本地看不出问题，CI 上 aapt2/kotlinc 直接报错。提前拦一道。
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess, sys
+          files = subprocess.run(['git','ls-files'], capture_output=True, text=True).stdout.split('\n')
+          bad = []
+          for f in filter(None, files):
+              try:
+                  with open(f, 'rb') as fh:
+                      if fh.read(4) == b'w\x14#e':
+                          bad.append(f)
+              except OSError:
+                  pass
+          if bad:
+              print('\n'.join('::error file=%s::已加密（E-SafeNet 密文），需以明文重新提交' % f for f in bad))
+              sys.exit(1)
+          print('all %d files are plaintext' % len([f for f in files if f]))
+          PY
+
       - name: Unit tests
         run: |
           chmod +x gradlew   # Windows 上提交可能丢掉可执行位
