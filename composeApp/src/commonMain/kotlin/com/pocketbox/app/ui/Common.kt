@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -21,22 +22,30 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketbox.core.designsystem.CouiIcon
 import com.pocketbox.core.designsystem.CouiIcons
+import com.pocketbox.core.designsystem.CouiShapes
 import com.pocketbox.core.designsystem.CouiText
 import com.pocketbox.core.designsystem.CouiTheme
 import com.pocketbox.core.designsystem.couiClickable
 import com.pocketbox.core.designsystem.floatingHalo
+import com.pocketbox.core.designsystem.silentClickable
+import com.pocketbox.core.model.Dates
 import kotlinx.coroutines.delay
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 
 /** 轻量提示条：不抢焦点、不遮导航，2.4 秒自动消失。 */
 class ToastState {
@@ -191,4 +200,167 @@ fun SelectChip(
             maxLines = 1,
         )
     }
+}
+
+/**
+ * 一排到底的紧凑芯片：字号和左右留白都压小一档，
+ * 让 7 个选项在 360dp 宽的手机上也能挤进一行，不必折成两行。
+ * 文字仍可能放不下，用 [Modifier.weight] 均分后超出会被省略号截断，不会撑开行高。
+ */
+@Composable
+fun FitChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = CouiTheme.colors
+    Box(
+        modifier = modifier
+            .height(32.dp)
+            .background(if (selected) colors.accentContainer else colors.field, CircleShape)
+            .couiClickable(shape = CircleShape, onClick = onClick)
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        CouiText(
+            text = text,
+            style = CouiTheme.type.caption.copy(
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            ),
+            color = if (selected) colors.accent else colors.textSecondary,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * 极简月历：周一为一周之首，未来日期不可选。
+ * 记账的「日期」和工时的「选日期」共用它，做成内联面板而不是浮层，
+ * 避免和编辑 Sheet 抢手势与层级。
+ */
+@Composable
+fun MiniCalendar(
+    selected: LocalDate,
+    today: LocalDate,
+    onSelect: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = CouiTheme.colors
+    var month by remember { mutableStateOf(Dates.startOfMonth(selected)) }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(CouiShapes.field)
+            .background(colors.field)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .silentClickable { month = Dates.shiftMonths(month, -1) },
+                contentAlignment = Alignment.Center,
+            ) {
+                CouiIcon(CouiIcons.ChevronLeft, tint = colors.textSecondary, size = 20.dp)
+            }
+            CouiText(
+                text = Dates.monthLabel(month),
+                modifier = Modifier.weight(1f),
+                style = CouiTheme.type.footnote.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+            val canGoNext = month < Dates.startOfMonth(today)
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .silentClickable(enabled = canGoNext) { month = Dates.shiftMonths(month, 1) },
+                contentAlignment = Alignment.Center,
+            ) {
+                CouiIcon(
+                    CouiIcons.ChevronRight,
+                    tint = if (canGoNext) colors.textSecondary else colors.textTertiary,
+                    size = 20.dp,
+                )
+            }
+        }
+
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            listOf("一", "二", "三", "四", "五", "六", "日").forEach { weekday ->
+                CouiText(
+                    text = weekday,
+                    modifier = Modifier.weight(1f),
+                    style = CouiTheme.type.caption,
+                    color = colors.textTertiary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        val firstOfMonth = Dates.startOfMonth(month)
+        val leading = weekdayIndex(firstOfMonth)
+        val total = Dates.daysInMonth(month)
+        val rows = (leading + total + 6) / 7
+        repeat(rows) { row ->
+            Row(Modifier.fillMaxWidth().padding(top = if (row == 0) 2.dp else 0.dp)) {
+                repeat(7) { col ->
+                    val day = row * 7 + col - leading + 1
+                    Box(
+                        modifier = Modifier.weight(1f).height(34.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (day in 1..total) {
+                            val date = LocalDate(month.year, month.monthNumber, day)
+                            val isFuture = date.toEpochDays() > today.toEpochDays()
+                            val isSelected = date == selected
+                            val isToday = date == today
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isSelected) colors.accent else Color.Transparent)
+                                    .silentClickable(enabled = !isFuture) { onSelect(date) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CouiText(
+                                    text = day.toString(),
+                                    style = CouiTheme.type.footnote.copy(fontSize = 14.sp),
+                                    color = when {
+                                        isSelected -> colors.onAccent
+                                        isFuture -> colors.textTertiary
+                                        isToday -> colors.accent
+                                        else -> colors.textPrimary
+                                    },
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 周一 = 0 … 周日 = 6。 */
+private fun weekdayIndex(date: LocalDate): Int = when (date.dayOfWeek) {
+    DayOfWeek.MONDAY -> 0
+    DayOfWeek.TUESDAY -> 1
+    DayOfWeek.WEDNESDAY -> 2
+    DayOfWeek.THURSDAY -> 3
+    DayOfWeek.FRIDAY -> 4
+    DayOfWeek.SATURDAY -> 5
+    else -> 6
 }

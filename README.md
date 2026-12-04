@@ -1,6 +1,6 @@
 # 工具盒 pocketbox
 
-[![Android CI](https://github.com/YOUR_GITHUB_USER/pocketbox/actions/workflows/android.yml/badge.svg)](https://github.com/YOUR_GITHUB_USER/pocketbox/actions/workflows/android.yml)
+[![Android CI](https://github.com/BlackV5/pocketbox/actions/workflows/android.yml/badge.svg)](https://github.com/BlackV5/pocketbox/actions/workflows/android.yml)
 
 一个**完全本地运行**的 Android 应用：记账 + 取件码 + 工时。
 无后端、无账号、无遥测；除「检查更新」与你自己触发的 WebDAV 备份外不联网。
@@ -15,7 +15,7 @@ Kotlin Multiplatform + Compose Multiplatform，UI 基于 [Miuix](https://github.
 
 **取件码** —— 驿站代收（取件码 + 货架）与快递柜（取件码 + 柜号）两类；粘贴短信或读剪贴板后本地正则解析，识别取件码、货架/柜号、手机尾号并归入对应快递房；货架号**自然升序**（`A-2` 在 `A-10` 前）；批量管理、已取撤销、历史包裹按保留期清理。解析规则可在设置里逐项开关并现场预览。
 
-**工时** —— 直接填时薪、点工作时长（1/2/4/8/10/12 小时或自定义），一键记一笔并当场看到金额；收入 = `时长 ÷ 60 × 时薪`，每笔保存**当时的时薪快照**，改默认值不影响历史；按月汇总出勤天数、总工时、预计收入，列表按天分组。工时收入只做估算，不自动写进账本。
+**工时** —— 直接填时薪、点工作时长（1/2/4/8/10/12 小时或自定义），一键记一笔并当场看到金额；日期可选今天/昨天/前天或月历里任一天。收入 = `时长 ÷ 60 × 时薪`，每笔保存**当时的时薪快照**，改默认值不影响历史。下面是一整张月历，每格显示当天的**金额或工时**（右上角切换），点某天看明细、也能在那天补一笔。工时收入只做估算，不自动写进账本。
 
 **设置** —— 主题与强调色、导航栏位置（顶/底）、启动页面、货币符号、默认时薪、取件码识别规则、软件更新（镜像源可换）、数据导出与 WebDAV 备份、关于与开源致谢。
 
@@ -37,7 +37,7 @@ Kotlin Multiplatform + Compose Multiplatform，UI 基于 [Miuix](https://github.
 
 release 开 R8 与资源压缩，产物约 1.4 MB；debug 约 9.6 MB，`debuggable` 进程在 ART 上会关掉大量优化，**测流畅度请只用 release**。
 
-CI 见 [`.github/workflows/android.yml`](.github/workflows/android.yml)：跑单测 → 打包 → 上传 APK 产物；打 tag 时自动建 Release。把上面的 badge 与仓库地址里的 `YOUR_GITHUB_USER` 换成你自己的账号即可。
+CI 见 [`.github/workflows/android.yml`](.github/workflows/android.yml)：跑单测 → 打包 → 上传 APK 产物；打 tag 时自动建 Release。
 
 > **本机特例**：这台开发机装了按后缀加密的 DLP 代理，`.xml` 落盘即密文，`aapt2` 读到密文会报 `not well-formed`。为此仓库里有一个 aapt2 外壳（`tools/aapt2-launder/`）与包装脚本 `tools/build-apk.sh`，原理与坑见 [该目录的 README](tools/aapt2-launder/README.md)。正常环境或 CI **不需要**它，直接 `./gradlew` 即可。
 

@@ -43,8 +43,12 @@ jobs:
       - name: Install SDK packages
         run: |
           yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          # compileSdk 37 未必每个镜像都已收录，逐个装并容错；缺的由 AGP 自己补下载
+          sdkmanager --install "platforms;android-37" || true
+          sdkmanager --install "platforms;android-36" || true
+          sdkmanager --install "build-tools;36.0.0" "platform-tools"
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          ls "$ANDROID_SDK_ROOT/platforms"
 
       - name: Unit tests
         run: ./gradlew :core:model:testDebugUnitTest :core:data:testDebugUnitTest --stacktrace

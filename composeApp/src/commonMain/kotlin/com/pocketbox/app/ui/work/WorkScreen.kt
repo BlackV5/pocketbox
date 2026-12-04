@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,29 +22,30 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketbox.app.PocketBoxAppState
+import com.pocketbox.app.ui.FitChip
 import com.pocketbox.app.ui.LocalToast
-import com.pocketbox.app.ui.SelectChip
+import com.pocketbox.app.ui.MiniCalendar
 import com.pocketbox.core.data.analytics.WorkAnalytics
 import com.pocketbox.core.designsystem.CouiButton
 import com.pocketbox.core.designsystem.CouiButtonStyle
 import com.pocketbox.core.designsystem.CouiButtonTone
-import com.pocketbox.core.designsystem.CouiEmptyState
 import com.pocketbox.core.designsystem.CouiIcon
 import com.pocketbox.core.designsystem.CouiIcons
 import com.pocketbox.core.designsystem.CouiPage
-import com.pocketbox.core.designsystem.CouiRow
 import com.pocketbox.core.designsystem.CouiText
 import com.pocketbox.core.designsystem.CouiTextField
 import com.pocketbox.core.designsystem.CouiTheme
 import com.pocketbox.core.designsystem.GroupCard
 import com.pocketbox.core.designsystem.LocalCouiOverlay
-import com.pocketbox.core.designsystem.cardListPositionOf
-import com.pocketbox.core.designsystem.couiClickable
+import com.pocketbox.core.designsystem.silentClickable
 import com.pocketbox.core.model.Dates
 import com.pocketbox.core.model.Money
 import com.pocketbox.core.model.WorkDay
@@ -54,17 +53,17 @@ import com.pocketbox.core.model.WorkShift
 import com.pocketbox.core.model.WorkSummary
 import com.pocketbox.core.model.WorkTime
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
-/** 常见班次长度，点一下就好；特殊时长走「自定义」。 */
+/** 常见班次长度，点一下就好；特殊时长走「自定义」。与补录面板共用。 */
 private val durationPresets = listOf(60, 120, 240, 480, 600, 720)
 
 /**
  * 小时工记账。
  *
- * 不做「上班点开始、下班点结束」的打字机计时：小时工真正要的是「今天干了 8 小时、
- * 时薪 25，记 200 块」，与其等一天不如直接选。所以主界面只有一件事 ——
- * 定好时薪、点好时长、按一下，钱就进去了。要改历史记录再用编辑面板。
+ * 一屏两件事：上面「时薪 + 时长 + 哪天」记一笔，下面整月日历按天摊开，
+ * 每天显示金额还是工时可以切。没有打卡计时 —— 小时工记的是总量，等一天不如直接选。
  */
 @Composable
 fun WorkScreen(state: PocketBoxAppState) {
@@ -73,7 +72,9 @@ fun WorkScreen(state: PocketBoxAppState) {
     val listState = rememberLazyListState()
     val now = Dates.nowMillis()
 
-    val days = remember(state.workShifts, now) { WorkAnalytics.groupByDay(state.workShifts, now) }
+    val byDay = remember(state.workShifts, now) {
+        WorkAnalytics.groupByDay(state.workShifts, now).associateBy { it.date }
+    }
     val summary = remember(state.workShifts, now) { WorkAnalytics.summarize(state.workShifts, now) }
     val thisMonth = remember { Dates.startOfMonth(Dates.today()) }
     val symbol = state.settings.currencySymbol
@@ -88,85 +89,37 @@ fun WorkScreen(state: PocketBoxAppState) {
             }
         },
         listState = listState,
-        floating = {
-            CouiButton(
-                text = "补录",
-                onClick = {
-                    overlay.show {
-                        WorkShiftSheet(
-                            state = state,
-                            editing = null,
-                            onDismiss = { overlay.dismiss() },
-                        )
-                    }
-                },
-                icon = CouiIcons.Plus,
-                style = CouiButtonStyle.Large,
-                tone = CouiButtonTone.Primary,
-            )
-        },
     ) {
         item(key = "quick-add") {
             QuickAddCard(state = state)
         }
 
-        item(key = "month-switcher") {
-            WorkMonthSwitcher(
-                label = Dates.monthLabel(state.workMonth),
+        item(key = "calendar") {
+            WorkCalendarCard(
+                month = state.workMonth,
+                byDay = byDay,
+                summary = summary,
+                symbol = symbol,
                 canGoNext = state.workMonth < thisMonth,
                 onPrev = { scope.launch { state.shiftWorkMonth(-1) } },
                 onNext = { scope.launch { state.shiftWorkMonth(1) } },
-                onReset = { scope.launch { state.setWorkMonth(Dates.today()) } },
+                onThisMonth = { scope.launch { state.setWorkMonth(Dates.today()) } },
+                onDayClick = { date ->
+                    overlay.show {
+                        WorkDaySheet(
+                            state = state,
+                            date = date,
+                            onDismiss = { overlay.dismiss() },
+                        )
+                    }
+                },
             )
-        }
-
-        item(key = "summary") {
-            WorkSummaryCard(summary = summary, symbol = symbol)
-        }
-
-        if (state.workLoading && days.isEmpty()) {
-            item(key = "loading") {
-                CouiText(
-                    text = "正在读取本地工时…",
-                    modifier = Modifier.fillMaxWidth().padding(32.dp),
-                    style = CouiTheme.type.footnote,
-                    color = CouiTheme.colors.textTertiary,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        } else if (days.isEmpty()) {
-            item(key = "empty") {
-                CouiEmptyState(
-                    icon = CouiIcons.Clock,
-                    title = "这个月还没有工时",
-                    description = "在上面定好时薪、点好时长，按一下「记一笔」就行；换日期用右下角「补录」。",
-                )
-            }
-        } else {
-            days.forEach { day ->
-                item(key = "day-${day.date}") {
-                    WorkDayCard(
-                        day = day,
-                        now = now,
-                        symbol = symbol,
-                        onShiftClick = { shift ->
-                            overlay.show {
-                                WorkShiftSheet(
-                                    state = state,
-                                    editing = shift,
-                                    onDismiss = { overlay.dismiss() },
-                                )
-                            }
-                        },
-                    )
-                }
-            }
         }
 
         item(key = "work-footer") {
             CouiText(
-                text = "收入 = 时长 ÷ 60 × 时薪，四舍五入到分。每笔记录保存当时的时薪，改默认时薪不会动历史。",
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+                text = "收入 = 时长 ÷ 60 × 时薪，四舍五入到分。每笔记录保存当时的时薪，改默认时薪不影响历史。",
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 24.dp),
                 style = CouiTheme.type.caption,
                 color = CouiTheme.colors.textTertiary,
             )
@@ -175,40 +128,43 @@ fun WorkScreen(state: PocketBoxAppState) {
 }
 
 /**
- * 主卡片：时薪 + 时长 两件事，选完直接落库。
- * 时薪改了会顺手写成默认值，省得每笔都重新填。
+ * 主卡片：时薪一行、时长一行、哪天一行、金额与按钮一行。
+ * 全部压进四行，是为了让下面的整月日历能在首屏露出来。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuickAddCard(state: PocketBoxAppState) {
     val scope = rememberCoroutineScope()
+    val overlay = LocalCouiOverlay.current
     val toast = LocalToast.current
     val colors = CouiTheme.colors
     val symbol = state.settings.currencySymbol
+    val today = remember { Dates.today() }
 
     var rateText by remember {
         mutableStateOf(
             state.settings.hourlyRateCents.takeIf { it > 0 }?.let { Money.plain(it) } ?: "",
         )
     }
-    var dayOffset by remember { mutableStateOf(0) }
+    var date by remember { mutableStateOf(today) }
     var duration by remember { mutableStateOf(480) }
     var custom by remember { mutableStateOf(false) }
     var hourText by remember { mutableStateOf("8") }
     var minuteText by remember { mutableStateOf("00") }
 
     val rateCents = Money.parseToCents(rateText) ?: 0L
-    val date = Dates.shiftDays(Dates.today(), -dayOffset)
     val pay = WorkShift.payOf(duration, rateCents)
     val valid = rateCents > 0 && duration > 0
 
-    GroupCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Column(Modifier.padding(18.dp)) {
-            CouiText("时薪", style = CouiTheme.type.caption, color = colors.textSecondary)
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+    GroupCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            // ── 时薪
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CouiText(
+                    text = "时薪",
+                    modifier = Modifier.width(40.dp),
+                    style = CouiTheme.type.footnote,
+                    color = colors.textSecondary,
+                )
                 CouiTextField(
                     value = rateText,
                     onValueChange = { rateText = it.filter { c -> c.isDigit() || c == '.' }.take(8) },
@@ -217,35 +173,20 @@ private fun QuickAddCard(state: PocketBoxAppState) {
                     modifier = Modifier.weight(1f),
                 )
                 CouiText(
-                    text = "$symbol/时",
-                    modifier = Modifier.padding(start = 10.dp),
-                    style = CouiTheme.type.body,
+                    text = "元/时",
+                    modifier = Modifier.padding(start = 8.dp),
+                    style = CouiTheme.type.footnote,
                     color = colors.textSecondary,
                 )
             }
-            if (state.settings.hourlyRateCents > 0 && rateCents != state.settings.hourlyRateCents) {
-                CouiText(
-                    text = "记入后这个数会存成默认时薪",
-                    modifier = Modifier.padding(top = 6.dp),
-                    style = CouiTheme.type.caption,
-                    color = colors.textTertiary,
-                )
-            }
 
-            CouiText(
-                text = "工作时长",
-                modifier = Modifier.padding(top = 18.dp),
-                style = CouiTheme.type.caption,
-                color = colors.textSecondary,
-            )
-            FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                maxItemsInEachRow = 4,
+            // ── 时长：一排到底，七个选项均分整行
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 durationPresets.forEach { preset ->
-                    SelectChip(
+                    FitChip(
                         text = WorkTime.shortDuration(preset),
                         selected = !custom && duration == preset,
                         onClick = {
@@ -254,18 +195,20 @@ private fun QuickAddCard(state: PocketBoxAppState) {
                             hourText = (preset / 60).toString()
                             minuteText = (preset % 60).toString().padStart(2, '0')
                         },
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                SelectChip(
+                FitChip(
                     text = "自定义",
                     selected = custom,
                     onClick = { custom = true },
+                    modifier = Modifier.weight(1.5f),
                 )
             }
             if (custom) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CouiTextField(
@@ -279,7 +222,7 @@ private fun QuickAddCard(state: PocketBoxAppState) {
                         keyboardType = KeyboardType.Number,
                         modifier = Modifier.weight(1f),
                     )
-                    CouiText("时", style = CouiTheme.type.body, color = colors.textSecondary)
+                    CouiText("时", style = CouiTheme.type.footnote, color = colors.textSecondary)
                     CouiTextField(
                         value = minuteText,
                         onValueChange = { text ->
@@ -291,209 +234,348 @@ private fun QuickAddCard(state: PocketBoxAppState) {
                         keyboardType = KeyboardType.Number,
                         modifier = Modifier.weight(1f),
                     )
-                    CouiText("分", style = CouiTheme.type.body, color = colors.textSecondary)
+                    CouiText("分", style = CouiTheme.type.footnote, color = colors.textSecondary)
                 }
             }
 
-            CouiText(
-                text = "记在哪天",
-                modifier = Modifier.padding(top = 18.dp),
-                style = CouiTheme.type.caption,
-                color = colors.textSecondary,
-            )
+            // ── 哪天：三天快选 + 任意日期
+            val quickOffsets = listOf(0, 1, 2)
+            val isQuickPick = quickOffsets.any { Dates.shiftDays(today, -it) == date }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                listOf(0, 1, 2).forEach { offset ->
-                    val day = Dates.shiftDays(Dates.today(), -offset)
-                    SelectChip(
-                        text = Dates.relativeDayLabel(day),
-                        selected = dayOffset == offset,
-                        onClick = { dayOffset = offset },
+                quickOffsets.forEach { offset ->
+                    val day = Dates.shiftDays(today, -offset)
+                    FitChip(
+                        text = Dates.relativeDayLabel(day, today),
+                        selected = date == day,
+                        onClick = { date = day },
                         modifier = Modifier.weight(1f),
                     )
+                }
+                FitChip(
+                    text = if (isQuickPick) "选日期" else shortDateLabel(date, today),
+                    selected = !isQuickPick,
+                    onClick = {
+                        overlay.show {
+                            DatePickSheet(
+                                selected = date,
+                                today = today,
+                                onSelect = {
+                                    date = it
+                                    overlay.dismiss()
+                                },
+                                onDismiss = { overlay.dismiss() },
+                            )
+                        }
+                    },
+                    modifier = Modifier.weight(1.4f),
+                )
+            }
+
+            // ── 金额 + 记一笔：并排一行，省掉整块预览区
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    CouiText(
+                        text = "${shortDateLabel(date, today)} · ${WorkTime.formatMinutes(duration)}",
+                        style = CouiTheme.type.caption,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                    )
+                    CouiText(
+                        text = if (rateCents > 0) moneyNoDecimals(pay, symbol) else "先填时薪",
+                        modifier = Modifier.padding(top = 1.dp),
+                        style = CouiTheme.type.title2.copy(fontSize = 24.sp),
+                        color = if (rateCents > 0) colors.textPrimary else colors.warning,
+                        maxLines = 1,
+                    )
+                }
+                CouiButton(
+                    text = "记一笔",
+                    onClick = {
+                        scope.launch {
+                            if (rateCents != state.settings.hourlyRateCents) state.setHourlyRate(rateCents)
+                            state.saveShift(
+                                WorkShift.of(
+                                    date = date,
+                                    startHour = 9,
+                                    startMinute = 0,
+                                    durationMinutes = duration,
+                                    hourlyRateCents = rateCents,
+                                ),
+                            )
+                            if (Dates.startOfMonth(date) != state.workMonth) state.setWorkMonth(date)
+                            toast.show(
+                                "已记 ${WorkTime.formatMinutes(duration)} · ${moneyNoDecimals(pay, symbol)}",
+                            )
+                        }
+                    },
+                    modifier = Modifier.width(108.dp),
+                    style = CouiButtonStyle.Large,
+                    tone = if (valid) CouiButtonTone.Primary else CouiButtonTone.Default,
+                    enabled = valid,
+                    icon = CouiIcons.Plus,
+                )
+            }
+        }
+    }
+}
+
+/** 日历里显示什么：金额还是工时。 */
+private enum class CalendarValue { MONEY, HOURS }
+
+/**
+ * 整月日历：一天一格，格子里是该天的金额或工时。
+ * 点某一天弹出当天的班次明细，可以继续编辑或补一笔。
+ */
+@Composable
+private fun WorkCalendarCard(
+    month: LocalDate,
+    byDay: Map<LocalDate, WorkDay>,
+    summary: WorkSummary,
+    symbol: String,
+    canGoNext: Boolean,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onThisMonth: () -> Unit,
+    onDayClick: (LocalDate) -> Unit,
+) {
+    val colors = CouiTheme.colors
+    val today = remember { Dates.today() }
+    var value by remember { mutableStateOf(CalendarValue.MONEY) }
+
+    GroupCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .silentClickable(onClick = onPrev),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CouiIcon(CouiIcons.ChevronLeft, tint = colors.textSecondary, size = 16.dp)
+                }
+                CouiText(
+                    text = Dates.monthLabel(month),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 2.dp)
+                        .clip(CircleShape)
+                        .silentClickable(onClick = onThisMonth),
+                    style = CouiTheme.type.headline.copy(fontSize = 16.sp),
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Start,
+                    maxLines = 1,
+                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .silentClickable(enabled = canGoNext, onClick = onNext),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CouiIcon(
+                        CouiIcons.ChevronRight,
+                        tint = if (canGoNext) colors.textSecondary else colors.textTertiary.copy(alpha = 0.4f),
+                        size = 16.dp,
+                    )
+                }
+                ValueToggle(
+                    money = value == CalendarValue.MONEY,
+                    onSelect = { money -> value = if (money) CalendarValue.MONEY else CalendarValue.HOURS },
+                )
+            }
+
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                listOf("一", "二", "三", "四", "五", "六", "日").forEach { weekday ->
+                    CouiText(
+                        text = weekday,
+                        modifier = Modifier.weight(1f),
+                        style = CouiTheme.type.caption.copy(fontSize = 10.sp),
+                        color = colors.textTertiary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            val first = Dates.startOfMonth(month)
+            val leading = workWeekdayIndex(first)
+            val total = Dates.daysInMonth(month)
+            val rows = (leading + total + 6) / 7
+            repeat(rows) { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    repeat(7) { col ->
+                        val day = row * 7 + col - leading + 1
+                        if (day in 1..total) {
+                            val date = LocalDate(month.year, month.monthNumber, day)
+                            CalendarCell(
+                                day = day,
+                                date = date,
+                                today = today,
+                                dayData = byDay[date],
+                                value = value,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onDayClick(date) },
+                            )
+                        } else {
+                            Box(Modifier.weight(1f).height(36.dp))
+                        }
+                    }
                 }
             }
 
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 16.dp)
-                    .background(colors.field, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(top = 6.dp)
+                    .height(1.dp)
+                    .background(colors.separator),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        CouiText(
-                            text = "${Dates.relativeDayLabel(date)} · ${WorkTime.formatMinutes(duration)}",
-                            style = CouiTheme.type.footnote,
-                            color = colors.textSecondary,
-                        )
-                        CouiText(
-                            text = moneyNoDecimals(pay, symbol),
-                            modifier = Modifier.padding(top = 2.dp),
-                            style = CouiTheme.type.largeTitle.copy(fontSize = 30.sp),
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                        )
-                    }
-                    CouiText(
-                        text = if (rateCents > 0) stateRateLabel(rateCents, symbol) else "先填时薪",
-                        style = CouiTheme.type.caption,
-                        color = if (rateCents > 0) colors.textTertiary else colors.warning,
-                    )
-                }
-            }
-
-            CouiButton(
-                text = "记一笔",
-                onClick = {
-                    scope.launch {
-                        if (rateCents != state.settings.hourlyRateCents) state.setHourlyRate(rateCents)
-                        state.saveShift(
-                            WorkShift.of(
-                                date = date,
-                                startHour = 9,
-                                startMinute = 0,
-                                durationMinutes = duration,
-                                hourlyRateCents = rateCents,
-                            ),
-                        )
-                        if (Dates.startOfMonth(date) != state.workMonth) state.setWorkMonth(date)
-                        toast.show(
-                            "已记 ${WorkTime.formatMinutes(duration)} · ${moneyNoDecimals(pay, symbol)}",
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-                style = CouiButtonStyle.Large,
-                tone = if (valid) CouiButtonTone.Primary else CouiButtonTone.Default,
-                enabled = valid,
-                icon = CouiIcons.Plus,
-            )
-        }
-    }
-}
-
-@Composable
-private fun WorkMonthSwitcher(
-    label: String,
-    canGoNext: Boolean,
-    onPrev: () -> Unit,
-    onNext: () -> Unit,
-    onReset: () -> Unit,
-) {
-    val colors = CouiTheme.colors
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .background(colors.card, CircleShape)
-                .couiClickable(shape = CircleShape, onClick = onPrev),
-            contentAlignment = Alignment.Center,
-        ) {
-            CouiIcon(CouiIcons.ChevronLeft, tint = colors.textSecondary, size = 16.dp)
-        }
-        Box(
-            modifier = Modifier.weight(1f).couiClickable(shape = CircleShape, onClick = onReset),
-            contentAlignment = Alignment.Center,
-        ) {
-            CouiText(text = label, style = CouiTheme.type.headline, color = colors.textPrimary)
-        }
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .background(colors.card, CircleShape)
-                .couiClickable(shape = CircleShape, enabled = canGoNext, onClick = onNext),
-            contentAlignment = Alignment.Center,
-        ) {
-            CouiIcon(
-                CouiIcons.ChevronRight,
-                tint = if (canGoNext) colors.textSecondary else colors.textTertiary.copy(alpha = 0.4f),
-                size = 16.dp,
-            )
-        }
-    }
-}
-
-@Composable
-private fun WorkSummaryCard(summary: WorkSummary, symbol: String) {
-    val colors = CouiTheme.colors
-    GroupCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
-            WorkSummaryCell("出勤", "${summary.days} 天", Modifier.weight(1f))
-            Box(Modifier.width(1.dp).height(32.dp).background(colors.separator))
-            WorkSummaryCell("总工时", WorkTime.formatMinutes(summary.minutes), Modifier.weight(1f))
-            Box(Modifier.width(1.dp).height(32.dp).background(colors.separator))
-            WorkSummaryCell("预计收入", moneyNoDecimals(summary.payCents, symbol), Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun WorkSummaryCell(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.padding(start = 6.dp)) {
-        CouiText(label, style = CouiTheme.type.caption, color = CouiTheme.colors.textSecondary)
-        CouiText(
-            text = value,
-            modifier = Modifier.padding(top = 2.dp),
-            style = CouiTheme.type.headline,
-            color = CouiTheme.colors.textPrimary,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun WorkDayCard(
-    day: WorkDay,
-    now: Long,
-    symbol: String,
-    onShiftClick: (WorkShift) -> Unit,
-) {
-    val colors = CouiTheme.colors
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CouiText(
-                text = Dates.relativeDayLabel(day.date),
-                style = CouiTheme.type.footnote,
-                color = colors.textSecondary,
-            )
-            Spacer(Modifier.weight(1f))
-            CouiText(
-                text = "${WorkTime.clock(day.minutes)} · ${moneyNoDecimals(day.payCents, symbol)}",
-                style = CouiTheme.type.caption,
-                color = colors.textTertiary,
-            )
-        }
-        GroupCard(Modifier.padding(horizontal = 16.dp)) {
-            day.shifts.forEachIndexed { index, shift ->
-                CouiRow(
-                    title = WorkTime.rangeLabel(shift.startedAt, shift.endedAt),
-                    subtitle = buildString {
-                        append(WorkTime.formatMinutes(shift.paidMinutes(now)))
-                        append(" · ${stateRateLabel(shift.hourlyRateCents, symbol)}")
-                        if (shift.note.isNotBlank()) append(" · ${shift.note}")
+                CouiText(
+                    text = if (summary.days == 0) {
+                        "这个月还没有记录"
+                    } else {
+                        "出勤 ${summary.days} 天 · ${WorkTime.formatMinutes(summary.minutes)}"
                     },
-                    position = cardListPositionOf(index, day.shifts.size),
-                    trailing = {
-                        CouiText(
-                            text = moneyNoDecimals(shift.payCents(now), symbol),
-                            style = CouiTheme.type.body,
-                            color = colors.textPrimary,
-                        )
-                    },
-                    onClick = { onShiftClick(shift) },
+                    modifier = Modifier.weight(1f),
+                    style = CouiTheme.type.caption,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                )
+                CouiText(
+                    text = if (summary.days == 0) "" else moneyNoDecimals(summary.payCents, symbol),
+                    style = CouiTheme.type.footnote.copy(fontWeight = FontWeight.Medium),
+                    color = colors.textPrimary,
+                    maxLines = 1,
                 )
             }
         }
+    }
+}
+
+/** 一个日历格：上面日号，下面当天的金额或工时。有空隙但不抢眼。 */
+@Composable
+private fun CalendarCell(
+    day: Int,
+    date: LocalDate,
+    today: LocalDate,
+    dayData: WorkDay?,
+    value: CalendarValue,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = CouiTheme.colors
+    val isToday = date == today
+    val isFuture = date.toEpochDays() > today.toEpochDays()
+    val recorded = dayData?.takeIf { it.payCents > 0 || it.minutes > 0 }
+
+    Box(
+        modifier = modifier
+            .height(36.dp)
+            .padding(1.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (recorded != null) colors.accentContainer.copy(alpha = 0.45f) else Color.Transparent)
+            .silentClickable(enabled = !isFuture, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CouiText(
+                text = day.toString(),
+                style = CouiTheme.type.caption.copy(
+                    fontSize = 11.sp,
+                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                ),
+                color = when {
+                    isFuture -> colors.textTertiary.copy(alpha = 0.5f)
+                    isToday -> colors.accent
+                    else -> colors.textPrimary
+                },
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+            if (recorded != null) {
+                CouiText(
+                    text = if (value == CalendarValue.MONEY) {
+                        Money.compact(recorded.payCents)
+                    } else {
+                        WorkTime.clock(recorded.minutes)
+                    },
+                    style = CouiTheme.type.caption.copy(fontSize = 9.5.sp),
+                    color = colors.accent,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+            } else {
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+    }
+}
+
+/** 「金额 / 工时」两段小开关，压到 26dp 高，塞进日历表头右侧。 */
+@Composable
+private fun ValueToggle(money: Boolean, onSelect: (Boolean) -> Unit) {
+    val colors = CouiTheme.colors
+    Row(
+        modifier = Modifier
+            .height(26.dp)
+            .clip(CircleShape)
+            .background(colors.field),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf(true to "金额", false to "工时").forEach { (key, label) ->
+            val selected = key == money
+            Box(
+                modifier = Modifier
+                    .height(26.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) colors.accentContainer else Color.Transparent)
+                    .silentClickable { onSelect(key) }
+                    .padding(horizontal = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CouiText(
+                    text = label,
+                    style = CouiTheme.type.caption.copy(
+                        fontSize = 11.sp,
+                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                    ),
+                    color = if (selected) colors.accent else colors.textSecondary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** 选任意一天：一个月历，选中即回填并关闭。 */
+@Composable
+private fun DatePickSheet(
+    selected: LocalDate,
+    today: LocalDate,
+    onSelect: (LocalDate) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    com.pocketbox.core.designsystem.CouiSheet(
+        title = "记在哪天",
+        onClose = onDismiss,
+    ) {
+        MiniCalendar(
+            selected = selected,
+            today = today,
+            onSelect = onSelect,
+        )
+        Box(Modifier.height(12.dp))
     }
 }
 
@@ -501,5 +583,24 @@ private fun WorkDayCard(
 private fun moneyNoDecimals(cents: Long, symbol: String): String =
     Money.format(cents, symbol, showDecimals = false)
 
-private fun stateRateLabel(cents: Long, symbol: String): String =
-    "${moneyNoDecimals(cents, symbol)}/时"
+/** 今天 / 昨天 / 前天用相对说法，其余用「12月1日」。 */
+private fun shortDateLabel(date: LocalDate, today: LocalDate): String {
+    val diff = today.toEpochDays() - date.toEpochDays()
+    return when (diff) {
+        0 -> "今天"
+        1 -> "昨天"
+        2 -> "前天"
+        else -> "${date.monthNumber}月${date.dayOfMonth}日"
+    }
+}
+
+/** 周一 = 0 … 周日 = 6。 */
+private fun workWeekdayIndex(date: LocalDate): Int = when (date.dayOfWeek) {
+    DayOfWeek.MONDAY -> 0
+    DayOfWeek.TUESDAY -> 1
+    DayOfWeek.WEDNESDAY -> 2
+    DayOfWeek.THURSDAY -> 3
+    DayOfWeek.FRIDAY -> 4
+    DayOfWeek.SATURDAY -> 5
+    else -> 6
+}

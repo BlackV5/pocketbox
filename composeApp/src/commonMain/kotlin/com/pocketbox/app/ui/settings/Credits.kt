@@ -129,6 +129,16 @@ object Changelog {
 
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "1.7.0",
+            date = "2026-12-04",
+            summary = "工时页换成整月日历，一屏看得完",
+            items = listOf(
+                "工时：时长选项与日期选项各压成一行，金额和「记一笔」并排，整月日历能在首屏露出",
+                "工时：日历每格显示当天的金额或工时，右上角可切换；点某一天看当天明细，也能在那天补一笔",
+                "工时：记在哪天除今天/昨天/前天，新增任意日期选择（月历面板）",
+            ),
+        ),
+        ChangelogEntry(
             version = "1.6.0",
             date = "2026-12-04",
             summary = "工时页改成选时薪、选时长，一下记一笔",

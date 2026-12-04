@@ -40,8 +40,8 @@ android {
         applicationId = "com.pocketbox.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 8
-        versionName = "1.6.0"
+        versionCode = 9
+        versionName = "1.7.0"
 
         // 只打 ARM：Compose 会带一份 androidx.graphics.path 的 native 库，
         // 4 个 ABI 合计多占几百 KB，而本项目只侧载到手机上用。

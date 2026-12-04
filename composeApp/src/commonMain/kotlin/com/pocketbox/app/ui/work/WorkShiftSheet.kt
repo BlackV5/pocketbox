@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,21 +19,26 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pocketbox.app.PocketBoxAppState
+import com.pocketbox.app.ui.FitChip
 import com.pocketbox.app.ui.LocalToast
-import com.pocketbox.app.ui.SelectChip
 import com.pocketbox.core.designsystem.CouiButton
 import com.pocketbox.core.designsystem.CouiButtonStyle
 import com.pocketbox.core.designsystem.CouiButtonTone
 import com.pocketbox.core.designsystem.CouiIcon
 import com.pocketbox.core.designsystem.CouiIcons
+import com.pocketbox.core.designsystem.CouiRow
 import com.pocketbox.core.designsystem.CouiSheet
 import com.pocketbox.core.designsystem.CouiText
 import com.pocketbox.core.designsystem.CouiTextField
 import com.pocketbox.core.designsystem.CouiTheme
 import com.pocketbox.core.designsystem.GroupCard
+import com.pocketbox.core.designsystem.LocalCouiOverlay
+import com.pocketbox.core.designsystem.cardListPositionOf
 import com.pocketbox.core.designsystem.couiClickable
 import com.pocketbox.core.model.Dates
 import com.pocketbox.core.model.Money
@@ -52,20 +55,25 @@ private val sheetDurationPresets = listOf(60, 120, 240, 480, 600, 720)
  *
  * 输入分为「哪天」「几点开工」「干多久」三块，时长是主角 —— 小时工记的是总量，
  * 不是精确到秒的起止。开工时刻只影响列表显示和跨夜判断，默认 09:00。
+ * [initialDate] 用于「从日历某天点进来补一笔」，为空时用今天。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkShiftSheet(
     state: PocketBoxAppState,
     editing: WorkShift?,
     onDismiss: () -> Unit,
+    initialDate: LocalDate? = null,
 ) {
     val scope = rememberCoroutineScope()
     val toast = LocalToast.current
     val symbol = state.settings.currencySymbol
     val now = Dates.nowMillis()
 
-    var date by remember { mutableStateOf(editing?.let { Dates.toLocalDate(it.startedAt) } ?: Dates.today()) }
+    var date by remember {
+        mutableStateOf(
+            editing?.let { Dates.toLocalDate(it.startedAt) } ?: initialDate ?: Dates.today(),
+        )
+    }
     var startText by remember {
         mutableStateOf(editing?.let { Dates.timeLabel(it.startedAt) } ?: "09:00")
     }
@@ -206,14 +214,12 @@ fun WorkShiftSheet(
             style = CouiTheme.type.caption,
             color = CouiTheme.colors.textSecondary,
         )
-        FlowRow(
+        Row(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            maxItemsInEachRow = 4,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             sheetDurationPresets.forEach { preset ->
-                SelectChip(
+                FitChip(
                     text = WorkTime.shortDuration(preset),
                     selected = !custom && duration == preset,
                     onClick = {
@@ -222,9 +228,15 @@ fun WorkShiftSheet(
                         hourText = (preset / 60).toString()
                         minuteText = (preset % 60).toString().padStart(2, '0')
                     },
+                    modifier = Modifier.weight(1f),
                 )
             }
-            SelectChip(text = "自定义", selected = custom, onClick = { custom = true })
+            FitChip(
+                text = "自定义",
+                selected = custom,
+                onClick = { custom = true },
+                modifier = Modifier.weight(1.5f),
+            )
         }
         if (custom) {
             Row(
@@ -374,4 +386,108 @@ private fun parseClock(text: String): Pair<Int, Int>? {
     val minute = match.groupValues[2].toIntOrNull() ?: return null
     if (hour !in 0..23 || minute !in 0..59) return null
     return hour to minute
+}
+
+/**
+ * 某一天的班次明细。日历里点一天就弹它：可以改某一段、删某一段，
+ * 也能直接「在这天补一笔」—— 补录时日期已经填好，不用再拨。
+ */
+@Composable
+fun WorkDaySheet(
+    state: PocketBoxAppState,
+    date: LocalDate,
+    onDismiss: () -> Unit,
+) {
+    val overlay = LocalCouiOverlay.current
+    val symbol = state.settings.currencySymbol
+    val now = Dates.nowMillis()
+    val shifts = remember(state.workShifts, date) {
+        state.workShifts
+            .filter { Dates.toLocalDate(it.startedAt) == date }
+            .sortedBy { it.startedAt }
+    }
+    val minutes = shifts.sumOf { it.paidMinutes(now) }
+    val pay = shifts.sumOf { it.payCents(now) }
+
+    CouiSheet(
+        title = Dates.dayLabel(date),
+        onClose = onDismiss,
+        footer = {
+            CouiButton(
+                text = "在这天补一笔",
+                onClick = {
+                    overlay.show {
+                        WorkShiftSheet(
+                            state = state,
+                            editing = null,
+                            onDismiss = { overlay.dismiss() },
+                            initialDate = date,
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                style = CouiButtonStyle.Large,
+                icon = CouiIcons.Plus,
+            )
+        },
+    ) {
+        if (shifts.isEmpty()) {
+            CouiText(
+                text = "这天还没有记录",
+                modifier = Modifier.fillMaxWidth().padding(vertical = 22.dp),
+                style = CouiTheme.type.footnote,
+                color = CouiTheme.colors.textTertiary,
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CouiText(
+                    text = "${shifts.size} 段 · ${WorkTime.formatMinutes(minutes)}",
+                    modifier = Modifier.weight(1f),
+                    style = CouiTheme.type.caption,
+                    color = CouiTheme.colors.textSecondary,
+                )
+                CouiText(
+                    text = Money.format(pay, symbol, showDecimals = false),
+                    style = CouiTheme.type.footnote.copy(fontWeight = FontWeight.Medium),
+                    color = CouiTheme.colors.textPrimary,
+                )
+            }
+            GroupCard {
+                shifts.forEachIndexed { index, shift ->
+                    CouiRow(
+                        title = WorkTime.rangeLabel(shift.startedAt, shift.endedAt),
+                        subtitle = buildString {
+                            append(WorkTime.formatMinutes(shift.paidMinutes(now)))
+                            append(" · ")
+                            append(Money.format(shift.hourlyRateCents, symbol, showDecimals = false))
+                            append("/时")
+                            if (shift.note.isNotBlank()) append(" · ${shift.note}")
+                        },
+                        position = cardListPositionOf(index, shifts.size),
+                        trailing = {
+                            CouiText(
+                                text = Money.format(shift.payCents(now), symbol, showDecimals = false),
+                                style = CouiTheme.type.body,
+                                color = CouiTheme.colors.textPrimary,
+                            )
+                        },
+                        onClick = {
+                            overlay.show {
+                                WorkShiftSheet(
+                                    state = state,
+                                    editing = shift,
+                                    onDismiss = { overlay.dismiss() },
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        Box(Modifier.height(12.dp))
+    }
 }
