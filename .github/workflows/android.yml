@@ -37,21 +37,26 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages
+      - name: Prepare Android SDK
+        # 不用 android-actions/setup-android：它装 cmdline-tools 时偶发失败，
+        # ubuntu-latest 镜像本来就带 SDK，直接用系统里的那一份。
         run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "sdk.dir=$SDK" > local.properties
           yes | sdkmanager --licenses > /dev/null || true
           # compileSdk 37 未必每个镜像都已收录，逐个装并容错；缺的由 AGP 自己补下载
           sdkmanager --install "platforms;android-37" || true
           sdkmanager --install "platforms;android-36" || true
-          sdkmanager --install "build-tools;36.0.0" "platform-tools"
-          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-          ls "$ANDROID_SDK_ROOT/platforms"
+          sdkmanager --install "build-tools;36.0.0" "platform-tools" || true
+          echo "--- 已安装 platforms ---"
+          ls "$SDK/platforms" || true
 
       - name: Unit tests
-        run: ./gradlew :core:model:testDebugUnitTest :core:data:testDebugUnitTest --stacktrace
+        run: |
+          chmod +x gradlew   # Windows 上提交可能丢掉可执行位
+          ./gradlew :core:model:testDebugUnitTest :core:data:testDebugUnitTest --stacktrace
 
       - name: Assemble APKs
         # release 是自用包（复用 debug 签名，可直接覆盖安装）；debug 只用来验证可编译
