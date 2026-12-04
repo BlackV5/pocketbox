@@ -30,6 +30,8 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
 data class CouiColors(
     val isDark: Boolean,
     val page: Color,
+    /** 页面底色上方那一层极淡的强调色，用来给玻璃材质一点「可透的东西」。 */
+    val pageSheen: Color,
     val card: Color,
     val field: Color,
     val textPrimary: Color,
@@ -56,6 +58,7 @@ fun couiColorsFrom(
 ): CouiColors = CouiColors(
     isDark = dark,
     page = colors.surface,
+    pageSheen = mix(colors.surface, accent, if (dark) 0.10f else 0.055f),
     card = colors.surfaceContainer,
     field = colors.secondaryContainer,
     textPrimary = colors.onSurface,
@@ -194,6 +197,9 @@ private val LocalCouiTypography = staticCompositionLocalOf {
 
 private val LocalCouiDimens = staticCompositionLocalOf { CouiDimens() }
 
+/** 是否启用液态玻璃材质。组件层读它决定用玻璃表面还是不透明卡片。 */
+val LocalCouiGlass = staticCompositionLocalOf { false }
+
 object CouiTheme {
     val colors: CouiColors
         @Composable get() = LocalCouiColors.current
@@ -203,6 +209,10 @@ object CouiTheme {
 
     val dimens: CouiDimens
         @Composable get() = LocalCouiDimens.current
+
+    /** 玻璃材质是否开启；装饰性分支用它，真正画材质还是调 glassSurface。 */
+    val isGlass: Boolean
+        @Composable get() = LocalCouiGlass.current
 }
 
 @Composable
@@ -210,12 +220,14 @@ internal fun provideCouiTheme(
     colors: CouiColors,
     typography: CouiTypography,
     dimens: CouiDimens,
+    glass: Boolean,
     content: @Composable () -> Unit,
 ) {
     androidx.compose.runtime.CompositionLocalProvider(
         LocalCouiColors provides colors,
         LocalCouiTypography provides typography,
         LocalCouiDimens provides dimens,
+        LocalCouiGlass provides glass,
     ) {
         content()
     }

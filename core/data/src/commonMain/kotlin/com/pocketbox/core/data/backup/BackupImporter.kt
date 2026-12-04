@@ -4,6 +4,7 @@ import com.pocketbox.core.data.db.PocketBoxDatabase
 import com.pocketbox.core.model.AccountType
 import com.pocketbox.core.model.AppSettings
 import com.pocketbox.core.model.EntryKind
+import com.pocketbox.core.model.GlassMode
 import com.pocketbox.core.model.NavPosition
 import com.pocketbox.core.model.ParseOptions
 import com.pocketbox.core.model.PickupSource
@@ -301,6 +302,7 @@ object BackupImporter {
             navPosition = enumOf(obj.str("navPosition"), NavPosition.BOTTOM),
             themeMode = enumOf(obj.str("themeMode"), ThemeMode.SYSTEM),
             accentId = obj.str("accentId") ?: "blue",
+            glassMode = enumOf(obj.str("glassMode"), GlassMode.AUTO),
             startPage = StartPage.of(obj.str("startPage") ?: StartPage.LEDGER.id).id,
             currencySymbol = (obj.str("currencySymbol") ?: "¥").take(4),
             monthlyBudgetCents = obj.long("monthlyBudgetCents") ?: 0L,

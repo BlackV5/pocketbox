@@ -129,6 +129,16 @@ object Changelog {
 
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "1.8.0",
+            date = "2026-12-04",
+            summary = "液态玻璃材质、修好检查更新、快递房可多选",
+            items = listOf(
+                "外观：新增液态玻璃材质（自动/开启/关闭），HyperOS 设备默认开启，导航栏与对话框变为半透明玻璃",
+                "设置：修好「检查更新」一直报失败的问题，并让「启动时自动检查」真正生效；关于页新增「项目主页」入口",
+                "快递房：长按任意一行进入多选，可全选后批量删除；工时当天明细里每条记录可一键删除",
+            ),
+        ),
+        ChangelogEntry(
             version = "1.7.0",
             date = "2026-12-04",
             summary = "工时页换成整月日历，一屏看得完",

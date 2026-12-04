@@ -52,9 +52,12 @@ import kotlinx.coroutines.launch
 
 object AppConfig {
     /** 改这两行即可指向你自己的仓库，更新检查与镜像下载都基于它。 */
-    const val GITHUB_OWNER = "pocketbox"
+    const val GITHUB_OWNER = "BlackV5"
     const val GITHUB_REPO = "pocketbox"
     const val APP_NAME = "工具盒"
+
+    /** 项目主页，设置里「项目主页」一行直接打开它。 */
+    const val GITHUB_URL = "https://github.com/" + GITHUB_OWNER + "/" + GITHUB_REPO
 }
 
 enum class AppTab(val id: String, val label: String, val icon: ImageVector) {
@@ -69,7 +72,11 @@ fun App(platform: Platform = remember { createPlatform() }) {
     val state = remember(platform) {
         PocketBoxAppState(platform, AppConfig.GITHUB_OWNER, AppConfig.GITHUB_REPO)
     }
-    LaunchedEffect(state) { state.bootstrap() }
+    LaunchedEffect(state) {
+        state.bootstrap()
+        // 启动后静默查一次版本：命中新版本只在设置页提示，不弹窗
+        state.checkUpdateQuietly()
+    }
 
     val settings = state.settings
     val dark = when (settings.themeMode) {
@@ -77,8 +84,9 @@ fun App(platform: Platform = remember { createPlatform() }) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
+    val glass = settings.glassEnabled(platform.isHyperOs)
 
-    CouiTheme(darkTheme = dark, accent = CouiAccent.of(settings.accentId)) {
+    CouiTheme(darkTheme = dark, accent = CouiAccent.of(settings.accentId), glass = glass) {
         // 系统栏图标 + 窗口底色跟着应用主题走，必须放在主题内部才拿得到页面底色
         ApplySystemBars(darkTheme = dark, pageColor = CouiTheme.colors.page)
 

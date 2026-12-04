@@ -38,6 +38,25 @@ class AndroidPlatform(private val context: Context) : Platform {
 
     override val osName: String = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
 
+    override val deviceBrand: String = Build.MANUFACTURER.orEmpty()
+
+    /**
+     * HyperOS / MIUI 的判定：厂商标识是小米系的几个名字，且系统属性里带 MIUI 或 HyperOS 版本号。
+     * 属性只能通过反射读，读不到就当不是 —— 判错的代价只是玻璃默认不开，用户可以手动打开。
+     */
+    override val isHyperOs: Boolean by lazy {
+        val brand = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase()
+        val xiaomi = brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco")
+        xiaomi && (systemProp("ro.mi.os.version.name") != null ||
+            systemProp("ro.miui.ui.version.name") != null)
+    }
+
+    private fun systemProp(key: String): String? = runCatching {
+        val clazz = Class.forName("android.os.SystemProperties")
+        val get = clazz.getMethod("get", String::class.java)
+        (get.invoke(null, key) as? String)?.takeIf { it.isNotBlank() }
+    }.getOrNull()
+
     override val appVersion: String by lazy {
         @Suppress("DEPRECATION")
         runCatching {

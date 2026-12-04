@@ -13,11 +13,11 @@ Kotlin Multiplatform + Compose Multiplatform，UI 基于 [Miuix](https://github.
 
 **记账** —— 支出 / 收入 / 转账，多级分类，账户余额随账目自动增减与冲销；月度看板（预算环形进度、分类占比、6 个月趋势）；按天分组的流水；自绘数字键盘，金额读数钉在键盘上沿不动。
 
-**取件码** —— 驿站代收（取件码 + 货架）与快递柜（取件码 + 柜号）两类；粘贴短信或读剪贴板后本地正则解析，识别取件码、货架/柜号、手机尾号并归入对应快递房；货架号**自然升序**（`A-2` 在 `A-10` 前）；批量管理、已取撤销、历史包裹按保留期清理。解析规则可在设置里逐项开关并现场预览。
+**取件码** —— 驿站代收（取件码 + 货架）与快递柜（取件码 + 柜号）两类；粘贴短信或读剪贴板后本地正则解析，识别取件码、货架/柜号、手机尾号并归入对应快递房；货架号**自然升序**（`A-2` 在 `A-10` 前）；批量管理、已取撤销、历史包裹按保留期清理。解析规则可在设置里逐项开关并现场预览；快递房规则支持长按多选、批量删除。
 
 **工时** —— 直接填时薪、点工作时长（1/2/4/8/10/12 小时或自定义），一键记一笔并当场看到金额；日期可选今天/昨天/前天或月历里任一天。收入 = `时长 ÷ 60 × 时薪`，每笔保存**当时的时薪快照**，改默认值不影响历史。下面是一整张月历，每格显示当天的**金额或工时**（右上角切换），点某天看明细、也能在那天补一笔。工时收入只做估算，不自动写进账本。
 
-**设置** —— 主题与强调色、导航栏位置（顶/底）、启动页面、货币符号、默认时薪、取件码识别规则、软件更新（镜像源可换）、数据导出与 WebDAV 备份、关于与开源致谢。
+**设置** —— 主题、强调色与液态玻璃材质（自动 / 开启 / 关闭，HyperOS 设备自动开启）、导航栏位置（顶/底）、启动页面、货币符号、默认时薪、取件码识别规则、软件更新（镜像源可换）、数据导出与 WebDAV 备份、关于与项目主页。
 
 ## 构建
 
@@ -26,7 +26,7 @@ Kotlin Multiplatform + Compose Multiplatform，UI 基于 [Miuix](https://github.
 | JDK | 21（AGP 8.13 不支持 JDK 25） |
 | Gradle | 8.14.3 |
 | AGP / Kotlin | 8.13.0 / 2.3.21 |
-| compileSdk / targetSdk / minSdk | 36 / 36 / 26 |
+| compileSdk / targetSdk / minSdk | 37 / 36 / 26 |
 
 `local.properties` 里写 `sdk.dir`，然后：
 
@@ -37,7 +37,7 @@ Kotlin Multiplatform + Compose Multiplatform，UI 基于 [Miuix](https://github.
 
 release 开 R8 与资源压缩，产物约 1.4 MB；debug 约 9.6 MB，`debuggable` 进程在 ART 上会关掉大量优化，**测流畅度请只用 release**。
 
-CI 见 [`.github/workflows/android.yml`](.github/workflows/android.yml)：跑单测 → 打包 → 上传 APK 产物；打 tag 时自动建 Release。
+CI 见 [`.github/workflows/android.yml`](.github/workflows/android.yml)：跑单测 → 打包 → 按版本号命名产物（`pocketbox-v1.8.0.apk`）→ 上传；打 tag 时自动建 Release 并附上同名 APK。
 
 > **本机特例**：这台开发机装了按后缀加密的 DLP 代理，`.xml` 落盘即密文，`aapt2` 读到密文会报 `not well-formed`。为此仓库里有一个 aapt2 外壳（`tools/aapt2-launder/`）与包装脚本 `tools/build-apk.sh`，原理与坑见 [该目录的 README](tools/aapt2-launder/README.md)。正常环境或 CI **不需要**它，直接 `./gradlew` 即可。
 

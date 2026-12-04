@@ -66,7 +66,19 @@ CouiTheme(darkTheme = dark, accent = CouiAccent.of(settings.accentId)) { ... }
 | 能力 | 实现 | 为什么还需要 |
 | --- | --- | --- |
 | 弹簧按压 | `Modifier.couiClickable` | 统一 0.972 缩放 + `spring` 回弹，给 Miuix 之外的点击区（图表、日期格）用 |
-| 玻璃材质 | `Modifier.glassSurface` | 悬浮提示、浮动面板需要半透明材质 |
+| 玻璃材质 | `Modifier.glassSurface` | 液态玻璃：导航条、对话框、浮动面板需要半透明材质 |
+
+### 3.1 液态玻璃
+
+`GlassMode`（`AUTO` / `ON` / `OFF`，存在设置里）决定 `CouiTheme(glass = …)`：`AUTO` 在小米 / Redmi / POCO 且系统属性能读到 MIUI / HyperOS 版本号时开启。
+
+开启后有三处变化：
+
+- `glassSurface` 换成液态玻璃配方：竖向三段渐变（透光厚度）+ 左上斜射高光（折射）+ 底沿暗边（厚度）+ 0.9dp 高光描边；
+- 底部 / 顶部导航条、`CouiConfirmDialog` 与更新弹窗改用玻璃，其余卡片仍是不透明（HyperOS 里只有浮层是玻璃）；
+- `CouiPage` 的页面底色换成 `page → pageSheen → page` 的极淡渐变，给玻璃一点可透的东西——没有它，白玻璃压在纯白底上还是白的。
+
+**这是材质模拟，不是真实背景模糊**：Compose 同一窗口内拿不到背后内容的采样，跨窗口的 `setBackgroundBlurRadius` 对页面内浮层无效。真正要上模糊，得用 `GraphicsLayer` 录制页面再模糊采样，代价是每帧多一次全屏合成。
 | 悬浮光晕 | `Modifier.floatingHalo` | 多层「放大轮廓 + 下移」叠柔和投影，**不用 `Modifier.shadow`**：平台投影是独立图层，按压缩放动画中重绘不及时，浅色下会残留白框 |
 | 卡片底 | `Modifier.couiCard` | 图表区、自定义面板的底色与圆角 |
 | 长按 | `combinedClickable(onLongClick)` | 取件码条目长按唤出操作面板 |

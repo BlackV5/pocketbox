@@ -15,7 +15,9 @@ import com.pocketbox.core.data.repository.LedgerRepository
 import com.pocketbox.core.data.repository.PickupRepository
 import com.pocketbox.core.data.repository.SettingsRepository
 import com.pocketbox.core.data.repository.WorkRepository
+import com.pocketbox.core.data.update.ReleaseInfo
 import com.pocketbox.core.data.update.UpdateService
+import com.pocketbox.core.data.update.UpdateStatus
 import com.pocketbox.core.data.webdav.WebDavClient
 import com.pocketbox.core.data.webdav.WebDavConfig
 import com.pocketbox.core.model.Account
@@ -100,6 +102,34 @@ class PocketBoxAppState(
         private set
     var workLoading by mutableStateOf(true)
         private set
+
+    // ---------- 更新 ----------
+    /** 启动时静默查到的新版本；设置页据此把「检查更新」一行改写成「发现 vX」。 */
+    var availableUpdate by mutableStateOf<ReleaseInfo?>(null)
+        private set
+
+    /**
+     * 冷启动时静默查一次版本。
+     *
+     * 以前设置里有「启动时自动检查」这个开关，但没有任何代码真正去查，开关形同虚设。
+     * 这里补上：默认 6 小时内不重复请求（GitHub 未登录时限制 60 次/小时），
+     * 查到了也不弹窗，只在设置页标出来，避免每次开应用都被打断。
+     */
+    suspend fun checkUpdateQuietly() {
+        if (!settings.autoCheckUpdate) return
+        val now = Dates.nowMillis()
+        val interval = 6 * 60 * 60 * 1000L
+        if (now - settings.lastUpdateCheckAt in 0 until interval) return
+        val status = runCatching { updateService.check(platform.appVersion) }.getOrNull() ?: return
+        updateSettings { it.copy(lastUpdateCheckAt = now) }
+        if (status is UpdateStatus.Available) availableUpdate = status.info
+    }
+
+    /** 设置页手动检查时同步一次，免得下次冷启动又查一遍。 */
+    suspend fun markUpdateChecked(info: ReleaseInfo?) {
+        availableUpdate = info
+        updateSettings { it.copy(lastUpdateCheckAt = Dates.nowMillis()) }
+    }
 
     suspend fun bootstrap() {
         DatabaseSeeder.seedIfNeeded(database)

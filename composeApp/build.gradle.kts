@@ -40,8 +40,8 @@ android {
         applicationId = "com.pocketbox.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 9
-        versionName = "1.7.0"
+        versionCode = 10
+        versionName = "1.8.0"
 
         // 应用名由 resValue 生成，不放 res/values/strings.xml：
         // 本机 DLP 会把 .xml 加密成密文写进仓库，CI 上 aapt2 报 "Content is not allowed in prolog"。

@@ -54,6 +54,7 @@ import com.pocketbox.core.designsystem.StatusPill
 import com.pocketbox.core.designsystem.StatusTone
 import com.pocketbox.core.designsystem.cardListPositionOf
 import com.pocketbox.core.designsystem.couiCard
+import com.pocketbox.core.designsystem.glassSurface
 import com.pocketbox.core.designsystem.couiClickable
 import com.pocketbox.core.model.AppSettings
 import com.pocketbox.core.model.Currency
@@ -374,6 +375,20 @@ fun StationsSheet(state: PocketBoxAppState, onClose: () -> Unit) {
     var draftKeywords by remember { mutableStateOf("") }
     var draftNumber by remember { mutableStateOf(1) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // 多选：长按任意一行进入，选中集合按 id 存，删除是批量删
+    var selectMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var confirmBatchDelete by remember { mutableStateOf(false) }
+
+    fun toggleSelect(id: Long) {
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+    }
+
+    fun exitSelect() {
+        selectMode = false
+        selectedIds = emptySet()
+        confirmBatchDelete = false
+    }
 
     fun startEdit(station: Station) {
         editing = station
@@ -381,6 +396,7 @@ fun StationsSheet(state: PocketBoxAppState, onClose: () -> Unit) {
         draftKeywords = station.keywords.joinToString("、")
         draftNumber = station.number
         confirmDelete = false
+        exitSelect()
     }
 
     CouiSheet(title = "快递房规则", onClose = onClose) {
@@ -397,37 +413,141 @@ fun StationsSheet(state: PocketBoxAppState, onClose: () -> Unit) {
                     subtitle = station.keywords.take(3).joinToString(" / ").ifEmpty { "未设置关键词" },
                     position = cardListPositionOf(index, stations.size),
                     trailing = {
-                        CouiButton(
-                            text = "编辑",
-                            onClick = { startEdit(station) },
-                            style = CouiButtonStyle.Small,
-                            tone = CouiButtonTone.Default,
-                        )
+                        if (selectMode) {
+                            CouiCheckbox(
+                                checked = station.id in selectedIds,
+                                onCheckedChange = { toggleSelect(station.id) },
+                            )
+                        } else {
+                            CouiButton(
+                                text = "编辑",
+                                onClick = { startEdit(station) },
+                                style = CouiButtonStyle.Small,
+                                tone = CouiButtonTone.Default,
+                            )
+                        }
                     },
-                    onClick = { startEdit(station) },
+                    onClick = {
+                        if (selectMode) toggleSelect(station.id) else startEdit(station)
+                    },
+                    onLongClick = {
+                        if (!selectMode) {
+                            editing = null
+                            selectMode = true
+                            selectedIds = setOf(station.id)
+                        }
+                    },
                 )
             }
         }
 
-        CouiButton(
-            text = "新增快递房",
-            onClick = {
-                scope.launch {
-                    val number = state.nextStationNumber()
-                    startEdit(
-                        Station(
-                            id = 0L,
-                            number = number,
-                            name = "${number}号快递房",
-                            keywords = listOf("${number}号快递房", "${number}号房"),
-                        ),
+        if (state.stations.size > 1 || selectMode) {
+            if (selectMode) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CouiText(
+                        text = "已选 ${selectedIds.size} 个",
+                        modifier = Modifier.weight(1f),
+                        style = CouiTheme.type.footnote,
+                        color = CouiTheme.colors.textSecondary,
+                    )
+                    CouiButton(
+                        text = if (selectedIds.size == state.stations.size) "取消全选" else "全选",
+                        onClick = {
+                            selectedIds = if (selectedIds.size == state.stations.size) {
+                                emptySet()
+                            } else {
+                                state.stations.map { it.id }.toSet()
+                            }
+                        },
+                        style = CouiButtonStyle.Small,
+                        tone = CouiButtonTone.Default,
+                    )
+                    CouiButton(
+                        text = "退出",
+                        onClick = { exitSelect() },
+                        modifier = Modifier.padding(start = 8.dp),
+                        style = CouiButtonStyle.Small,
+                        tone = CouiButtonTone.Default,
                     )
                 }
-            },
-            modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
-            style = CouiButtonStyle.Small,
-            tone = CouiButtonTone.Default,
-        )
+            } else {
+                CouiText(
+                    text = "长按任意一行可以多选，批量删除不再用的快递房。",
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = CouiTheme.type.caption,
+                    color = CouiTheme.colors.textTertiary,
+                )
+            }
+        }
+
+        if (selectMode) {
+            if (confirmBatchDelete) {
+                CouiText(
+                    text = "将删除所选的 ${selectedIds.size} 个快递房；已归入的包裹会留在原地，但不再按快递房分组。",
+                    modifier = Modifier.padding(top = 12.dp),
+                    style = CouiTheme.type.caption,
+                    color = CouiTheme.colors.danger,
+                )
+                Row(
+                    modifier = Modifier.padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CouiButton(
+                        text = "取消",
+                        onClick = { confirmBatchDelete = false },
+                        modifier = Modifier.weight(1f),
+                        style = CouiButtonStyle.Large,
+                        tone = CouiButtonTone.Default,
+                    )
+                    CouiButton(
+                        text = "确认删除 ${selectedIds.size} 个",
+                        onClick = {
+                            val ids = selectedIds.toList()
+                            scope.launch {
+                                ids.forEach { state.deleteStation(it) }
+                                toast.show("已删除 ${ids.size} 个快递房")
+                                exitSelect()
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        style = CouiButtonStyle.Large,
+                        tone = CouiButtonTone.Danger,
+                    )
+                }
+            } else {
+                CouiButton(
+                    text = "删除所选（${selectedIds.size}）",
+                    onClick = { confirmBatchDelete = true },
+                    modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
+                    style = CouiButtonStyle.Small,
+                    tone = CouiButtonTone.Danger,
+                    enabled = selectedIds.isNotEmpty(),
+                )
+            }
+        } else {
+            CouiButton(
+                text = "新增快递房",
+                onClick = {
+                    scope.launch {
+                        val number = state.nextStationNumber()
+                        startEdit(
+                            Station(
+                                id = 0L,
+                                number = number,
+                                name = "${number}号快递房",
+                                keywords = listOf("${number}号快递房", "${number}号房"),
+                            ),
+                        )
+                    }
+                },
+                modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
+                style = CouiButtonStyle.Small,
+                tone = CouiButtonTone.Default,
+            )
+        }
 
         val current = editing
         if (current != null) {
@@ -530,7 +650,13 @@ fun UpdateDialog(state: PocketBoxAppState, info: ReleaseInfo, onDismiss: () -> U
         modifier = Modifier
             .padding(horizontal = 24.dp)
             .fillMaxWidth()
-            .couiCard(CouiSquircleShape(28.dp))
+            .then(
+                if (CouiTheme.isGlass) {
+                    Modifier.glassSurface(CouiSquircleShape(28.dp))
+                } else {
+                    Modifier.couiCard(CouiSquircleShape(28.dp))
+                },
+            )
             .padding(22.dp),
     ) {
         CouiText(

@@ -63,7 +63,16 @@ class UpdateService(
         val body = try {
             platform.httpGet(url)
         } catch (t: Throwable) {
-            return UpdateStatus.Failed(t.message ?: "网络请求失败")
+            // 把 HTTP 状态码翻译成人话：以前统一显示 "HTTP 404"，看不出是仓库地址写错了
+            val raw = t.message.orEmpty()
+            val friendly = when {
+                "HTTP 404" in raw -> "仓库地址不可访问（404），检查 owner / repo 是否写对"
+                "HTTP 403" in raw -> "GitHub 拒绝访问（403），多半是接口限流，过几分钟再试"
+                "HTTP 401" in raw -> "仓库不可访问（401）"
+                raw.isBlank() -> "网络请求失败"
+                else -> raw
+            }
+            return UpdateStatus.Failed(friendly)
         }
         val releases = try {
             json.decodeFromString<List<GitHubRelease>>(body)

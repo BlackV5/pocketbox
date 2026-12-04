@@ -172,6 +172,7 @@ object BackupExporter {
         put("navPosition", settings.navPosition.name)
         put("themeMode", settings.themeMode.name)
         put("accentId", settings.accentId)
+        put("glassMode", settings.glassMode.name)
         put("startPage", settings.startPage)
         put("currencySymbol", settings.currencySymbol)
         put("monthlyBudgetCents", settings.monthlyBudgetCents)

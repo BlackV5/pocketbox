@@ -314,7 +314,8 @@ private fun QuickAddCard(state: PocketBoxAppState) {
                             )
                         }
                     },
-                    modifier = Modifier.width(108.dp),
+                    // 不写死宽度：按钮宽度由「图标 + 4 个字 + 内边距」自己撑开，
+                    // 固定宽会把「记一笔」压成「记一…」。
                     style = CouiButtonStyle.Large,
                     tone = if (valid) CouiButtonTone.Primary else CouiButtonTone.Default,
                     enabled = valid,

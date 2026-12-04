@@ -49,8 +49,17 @@ fun CouiBottomNavigation(
         modifier = modifier
             .fillMaxWidth()
             .height(CouiTheme.dimens.navHeight)
-            .floatingHalo(shape, elevation = 18.dp)
-            .background(colors.card, shape)
+            // 导航条是压在内容上的浮层，是玻璃材质最该出现的地方：
+            // 开启后透出底下滚过去的列表，关闭时仍是原来的不透明卡片。
+            .then(
+                if (CouiTheme.isGlass) {
+                    Modifier.glassSurface(shape)
+                } else {
+                    Modifier
+                        .floatingHalo(shape, elevation = 18.dp)
+                        .background(colors.card, shape)
+                },
+            )
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -80,7 +89,13 @@ fun CouiTopNavigation(
         modifier = modifier
             .fillMaxWidth()
             .height(52.dp)
-            .background(colors.card, shape)
+            .then(
+                if (CouiTheme.isGlass) {
+                    Modifier.glassSurface(shape, halo = false)
+                } else {
+                    Modifier.background(colors.card, shape)
+                },
+            )
             .padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),

@@ -3,6 +3,7 @@ package com.pocketbox.core.designsystem
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -20,14 +21,25 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun CouiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     accent: CouiAccent = CouiAccent.Blue,
+    /** 液态玻璃材质开关，由设置项 × 是否 HyperOS 决定，见 AppSettings.glassEnabled。 */
+    glass: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val scheme = remember(darkTheme, accent) { miuixColors(accent, darkTheme) }
     MiuixTheme(colors = scheme) {
         val upstream = MiuixTheme.colorScheme
         val upstreamType = MiuixTheme.textStyles
-        val colors = remember(darkTheme, accent, upstream) {
-            couiColorsFrom(upstream, if (darkTheme) accent.dark else accent.light, darkTheme)
+        val colors = remember(darkTheme, accent, upstream, glass) {
+            val base = couiColorsFrom(upstream, if (darkTheme) accent.dark else accent.light, darkTheme)
+            // 玻璃模式把表面压得更透、把高光提亮，才能透出底下的页面渐变
+            if (glass) {
+                base.copy(
+                    glass = if (darkTheme) Color(0xB81A1B20) else Color(0xC2FFFFFF),
+                    glassHighlight = if (darkTheme) Color(0x4DFFFFFF) else Color(0xF2FFFFFF),
+                )
+            } else {
+                base
+            }
         }
         val type = remember(upstreamType) { couiTypographyFrom(upstreamType) }
         // 尺寸表是常量，remember 一下：每次新建实例都会让所有读 dimens 的组件失效
@@ -36,6 +48,7 @@ fun CouiTheme(
             colors = colors,
             typography = type,
             dimens = dimens,
+            glass = glass,
             content = content,
         )
     }

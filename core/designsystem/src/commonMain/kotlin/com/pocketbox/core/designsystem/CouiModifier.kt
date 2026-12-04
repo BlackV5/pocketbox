@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -87,9 +88,15 @@ fun Modifier.couiClickable(
 }
 
 /**
- * 玻璃浮层。COUI 里只有浮在内容之上的元素才是玻璃（标题栏、导航胶囊、面板、菜单）。
- * 上游用 RuntimeShader 做真实背景模糊；跨平台这里退化为「高透明度表面 + 顶部高光描边 + 柔光投影」，
- * 布局与着色层与上游一致，视觉上是同一档材质。
+ * 玻璃浮层：液态玻璃材质。
+ *
+ * 三层叠出来：底色是「顶部亮、底部略暗」的竖向渐变（玻璃的透光厚度），
+ * 上面一层从左上方斜射的白色高光（折射的那道光），底沿一层极淡暗边（压出边界），
+ * 最后 0.9dp 的高光描边收边。
+ *
+ * 说明：Compose 在同一个窗口里拿不到「背后的内容」去采样，所以这里做的是材质模拟，
+ * 不是真正的背景模糊。页面底色的渐变（CouiColors.pageSheen）就是为它准备的透光层，
+ * 两者叠在一起看，才是 HyperOS 那种半透明玻璃的手感。
  */
 @Composable
 fun Modifier.glassSurface(
@@ -99,22 +106,47 @@ fun Modifier.glassSurface(
     topHighlight: Boolean = true,
 ): Modifier {
     val colors = CouiTheme.colors
+    val highlight = colors.glassHighlight
     var modifier: Modifier = if (halo) floatingHalo(shape) else this
     modifier = modifier
         .clip(shape)
         .background(
             Brush.verticalGradient(
-                listOf(
-                    tint,
-                    tint.copy(alpha = (tint.alpha * 0.88f).coerceAtLeast(0.55f)),
-                ),
+                0f to tint,
+                0.62f to tint.copy(alpha = (tint.alpha * 0.96f).coerceAtLeast(0.5f)),
+                1f to tint.copy(alpha = (tint.alpha * 0.86f).coerceAtLeast(0.42f)),
             ),
         )
+        .drawWithContent {
+            drawContent()
+            // 左上 -> 右下的斜射高光
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        highlight.copy(alpha = highlight.alpha * 0.55f),
+                        Color.Transparent,
+                    ),
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width * 0.85f, size.height * 0.95f),
+                ),
+            )
+            // 底沿暗边：没有它，玻璃会显得像一张贴纸
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        colors.shadow.copy(alpha = colors.shadow.alpha * 0.4f),
+                    ),
+                    startY = size.height * 0.68f,
+                    endY = size.height,
+                ),
+            )
+        }
     if (topHighlight) {
         modifier = modifier.border(
-            width = 0.8.dp,
+            width = 0.9.dp,
             brush = Brush.verticalGradient(
-                listOf(colors.glassHighlight, colors.glassHighlight.copy(alpha = 0.04f)),
+                listOf(highlight, highlight.copy(alpha = 0.06f)),
             ),
             shape = shape,
         )

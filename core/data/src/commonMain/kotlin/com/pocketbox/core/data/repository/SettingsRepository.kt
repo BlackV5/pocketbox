@@ -2,6 +2,7 @@ package com.pocketbox.core.data.repository
 
 import com.pocketbox.core.data.platform.SettingsStore
 import com.pocketbox.core.model.AppSettings
+import com.pocketbox.core.model.GlassMode
 import com.pocketbox.core.model.NavPosition
 import com.pocketbox.core.model.ParseOptions
 import com.pocketbox.core.model.StartPage
@@ -32,6 +33,7 @@ class SettingsRepository(private val store: SettingsStore) {
         navPosition = enumOf(store.getString(Keys.NAV_POSITION, NavPosition.BOTTOM.name), NavPosition.BOTTOM),
         themeMode = enumOf(store.getString(Keys.THEME_MODE, ThemeMode.SYSTEM.name), ThemeMode.SYSTEM),
         accentId = store.getString(Keys.ACCENT, "blue"),
+        glassMode = enumOf(store.getString(Keys.GLASS, GlassMode.AUTO.name), GlassMode.AUTO),
         // 历史版本里可能存了全角 ￥（U+FFE5），统一收敛到半角 ¥（U+00A5）
         currencySymbol = store.getString(Keys.CURRENCY, "¥").let { if (it == "￥") "¥" else it },
         monthlyBudgetCents = store.getLong(Keys.BUDGET, 0L),
@@ -65,6 +67,7 @@ class SettingsRepository(private val store: SettingsStore) {
         store.putString(Keys.NAV_POSITION, settings.navPosition.name)
         store.putString(Keys.THEME_MODE, settings.themeMode.name)
         store.putString(Keys.ACCENT, settings.accentId)
+        store.putString(Keys.GLASS, settings.glassMode.name)
         store.putString(Keys.CURRENCY, settings.currencySymbol)
         store.putLong(Keys.BUDGET, settings.monthlyBudgetCents)
         store.putInt(Keys.RETENTION, settings.pickupRetentionDays)
@@ -96,6 +99,7 @@ class SettingsRepository(private val store: SettingsStore) {
         const val NAV_POSITION = "nav.position"
         const val THEME_MODE = "theme.mode"
         const val ACCENT = "theme.accent"
+        const val GLASS = "theme.glass"
         const val CURRENCY = "ledger.currency"
         const val BUDGET = "ledger.budget"
         const val RETENTION = "pickup.retentionDays"

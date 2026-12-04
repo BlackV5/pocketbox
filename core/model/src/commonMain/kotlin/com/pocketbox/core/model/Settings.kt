@@ -26,6 +26,19 @@ enum class ThemeMode(val label: String) {
 }
 
 /**
+ * 液态玻璃材质的开关。
+ *
+ * 小米 HyperOS 3 的系统界面默认就是这种「半透明 + 顶部高光 + 边缘折射」的材质，
+ * 所以 AUTO 在小米设备上直接开启，其它机型保持原来的不透明卡片 —— 玻璃在没有
+ * 底色的页面上只会显得发灰，不如不开。
+ */
+enum class GlassMode(val label: String) {
+    AUTO("自动"),
+    ON("开启"),
+    OFF("关闭"),
+}
+
+/**
  * GitHub 下载镜像。约定与主流加速站一致：把原始链接整段拼在前缀之后。
  * 例：https://ghfast.top/https://github.com/o/r/releases/download/v1/app.apk
  */
@@ -101,6 +114,8 @@ data class AppSettings(
     val navPosition: NavPosition = NavPosition.BOTTOM,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accentId: String = "blue",
+    /** 液态玻璃材质：自动（小米设备开启）/ 开启 / 关闭。 */
+    val glassMode: GlassMode = GlassMode.AUTO,
     /** 冷启动后直接落在哪一页。 */
     val startPage: String = StartPage.LEDGER.id,
     val currencySymbol: String = "¥",
@@ -129,6 +144,13 @@ data class AppSettings(
     val preset: MirrorPreset get() = Mirrors.presetOf(mirrorId)
 
     val startTab: StartPage get() = StartPage.of(startPage)
+
+    /** [isHyperOs] 由平台层给出（识别小米 / HyperOS），自动模式下据此决定是否开玻璃。 */
+    fun glassEnabled(isHyperOs: Boolean): Boolean = when (glassMode) {
+        GlassMode.AUTO -> isHyperOs
+        GlassMode.ON -> true
+        GlassMode.OFF -> false
+    }
 
     val webdavConfigured: Boolean get() = webdavUrl.isNotBlank()
 

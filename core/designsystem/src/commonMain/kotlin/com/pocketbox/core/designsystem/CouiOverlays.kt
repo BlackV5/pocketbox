@@ -236,12 +236,20 @@ fun CouiConfirmDialog(
     modifier: Modifier = Modifier,
 ) {
     val colors = CouiTheme.colors
+    val shape = CouSquircleDialog()
     Column(
         modifier = modifier
             .padding(horizontal = 36.dp)
             .fillMaxWidth()
-            .floatingHalo(CouSquircleDialog(), elevation = 24.dp)
-            .background(colors.card, CouSquircleDialog())
+            .then(
+                if (CouiTheme.isGlass) {
+                    Modifier.glassSurface(shape)
+                } else {
+                    Modifier
+                        .floatingHalo(shape, elevation = 24.dp)
+                        .background(colors.card, shape)
+                },
+            )
             .padding(22.dp),
     ) {
         CouiText(text = title, style = CouiTheme.type.headline, color = colors.textPrimary)

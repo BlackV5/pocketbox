@@ -42,6 +42,7 @@ import com.pocketbox.core.designsystem.StatusPill
 import com.pocketbox.core.designsystem.StatusTone
 import com.pocketbox.core.designsystem.cardListPositionOf
 import com.pocketbox.core.designsystem.couiClickable
+import com.pocketbox.core.model.GlassMode
 import com.pocketbox.core.model.Money
 import com.pocketbox.core.model.NavPosition
 import com.pocketbox.core.model.ThemeMode
@@ -57,6 +58,7 @@ fun SettingsScreen(state: PocketBoxAppState) {
     val colors = CouiTheme.colors
 
     var checking by remember { mutableStateOf(false) }
+    val pending = state.availableUpdate
 
     fun checkForUpdate() {
         if (checking) return
@@ -64,6 +66,7 @@ fun SettingsScreen(state: PocketBoxAppState) {
             checking = true
             when (val status = state.updateService.check(state.platform.appVersion)) {
                 is UpdateStatus.Available -> {
+                    state.markUpdateChecked(status.info)
                     overlay.show(OverlayStyle.Dialog) {
                         UpdateDialog(
                             state = state,
@@ -72,7 +75,10 @@ fun SettingsScreen(state: PocketBoxAppState) {
                         )
                     }
                 }
-                UpdateStatus.UpToDate -> toast.show("当前已是最新版本")
+                UpdateStatus.UpToDate -> {
+                    state.markUpdateChecked(null)
+                    toast.show("当前已是最新版本")
+                }
                 is UpdateStatus.Failed -> toast.show("检查失败：${status.message}")
             }
             checking = false
@@ -125,6 +131,31 @@ fun SettingsScreen(state: PocketBoxAppState) {
                             }
                         }
                     }
+
+                    // ---------- 液态玻璃 ----------
+                    CouiText(
+                        text = "液态玻璃",
+                        modifier = Modifier.padding(top = 20.dp),
+                        style = CouiTheme.type.body,
+                        color = colors.textPrimary,
+                    )
+                    CouiSegmented(
+                        options = GlassMode.entries,
+                        selected = settings.glassMode,
+                        onSelect = { mode -> state.updateSettings { it.copy(glassMode = mode) } },
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                        label = { it.label },
+                    )
+                    CouiText(
+                        text = when {
+                            settings.glassMode == GlassMode.OFF -> "导航与弹层使用不透明卡片"
+                            settings.glassEnabled(state.platform.isHyperOs) -> "已开启 · 导航栏与对话框为半透明玻璃"
+                            else -> "自动模式下检测到 HyperOS 才开启，当前设备未检测到"
+                        },
+                        modifier = Modifier.padding(top = 8.dp),
+                        style = CouiTheme.type.caption,
+                        color = colors.textTertiary,
+                    )
                 }
             }
         }
@@ -278,15 +309,17 @@ fun SettingsScreen(state: PocketBoxAppState) {
                 )
                 CouiRow(
                     title = "检查更新",
-                    subtitle = if (checking) {
-                        "正在查询 GitHub Releases…"
-                    } else {
-                        "${AppConfig.GITHUB_OWNER}/${AppConfig.GITHUB_REPO} · 只读版本号"
+                    subtitle = when {
+                        checking -> "正在查询 GitHub Releases…"
+                        pending != null -> "发现 v${pending.version} · 当前 ${state.platform.appVersion}"
+                        else -> "${AppConfig.GITHUB_OWNER}/${AppConfig.GITHUB_REPO} · 只读版本号"
                     },
                     position = cardListPositionOf(1, 5),
                     trailing = {
                         if (checking) {
                             StatusPill(text = "检查中", tone = StatusTone.Accent)
+                        } else if (pending != null) {
+                            StatusPill(text = "v${pending.version}", tone = StatusTone.Accent)
                         } else {
                             CouiIcon(
                                 icon = CouiIcons.Refresh,
@@ -443,18 +476,28 @@ fun SettingsScreen(state: PocketBoxAppState) {
                 CouiRow(
                     title = "应用",
                     subtitle = "${AppConfig.APP_NAME} · 记账 + 取件码 + 工时",
-                    position = cardListPositionOf(0, 3),
+                    position = cardListPositionOf(0, 4),
+                )
+                CouiRow(
+                    title = "项目主页",
+                    subtitle = AppConfig.GITHUB_URL.removePrefix("https://"),
+                    position = cardListPositionOf(1, 4),
+                    showArrow = true,
+                    trailing = {
+                        CouiIcon(icon = CouiIcons.ArrowUpRight, tint = colors.textTertiary, size = 15.dp)
+                    },
+                    onClick = { state.platform.openUrl(AppConfig.GITHUB_URL) },
                 )
                 CouiRow(
                     title = "数据存放",
                     subtitle = "本机 SQLite + 系统偏好，没有账号、后端与遥测",
-                    position = cardListPositionOf(1, 3),
+                    position = cardListPositionOf(2, 4),
                 )
                 // 依赖与致谢合成一个入口：两份清单都不短，常驻会把设置页拉得很长
                 CouiRow(
                     title = "开源依赖与致谢",
                     subtitle = "${Credits.dependencies.size} 个依赖 · ${Credits.references.size} 个参考项目 · 许可说明",
-                    position = cardListPositionOf(2, 3),
+                    position = cardListPositionOf(3, 4),
                     showArrow = true,
                     onClick = {
                         overlay.show {

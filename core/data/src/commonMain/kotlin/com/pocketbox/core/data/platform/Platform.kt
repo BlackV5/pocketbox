@@ -29,6 +29,15 @@ interface Platform {
     val osName: String
     val appVersion: String
 
+    /** 厂商名（Android 上是 Build.MANUFACTURER），只用于外观自动适配与设置页展示。 */
+    val deviceBrand: String get() = ""
+
+    /**
+     * 是否是澎湃 OS（HyperOS / MIUI）。液态玻璃的「自动」模式据此决定开不开：
+     * 这类系统的窗口与控件本身就是玻璃质感，跟着走才不违和。
+     */
+    val isHyperOs: Boolean get() = false
+
     fun settingsStore(): SettingsStore
 
     /** 创建 SQLDelight 驱动；首次调用时由各自实现负责建库建表。 */

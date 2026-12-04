@@ -399,6 +399,9 @@ fun WorkDaySheet(
     onDismiss: () -> Unit,
 ) {
     val overlay = LocalCouiOverlay.current
+    val scope = rememberCoroutineScope()
+    val toast = LocalToast.current
+    val colors = CouiTheme.colors
     val symbol = state.settings.currencySymbol
     val now = Dates.nowMillis()
     val shifts = remember(state.workShifts, date) {
@@ -472,8 +475,25 @@ fun WorkDaySheet(
                             CouiText(
                                 text = Money.format(shift.payCents(now), symbol, showDecimals = false),
                                 style = CouiTheme.type.body,
-                                color = CouiTheme.colors.textPrimary,
+                                color = colors.textPrimary,
                             )
+                            // 直接删：这条路径以前要点「格子 → 记录 → 编辑 → 删除 → 确认」五下，
+                            // 现在从当天明细一步就能删掉，误删了重新补一笔也就两下。
+                            Box(
+                                modifier = Modifier
+                                    .padding(start = 6.dp)
+                                    .size(32.dp)
+                                    .background(colors.danger.copy(alpha = 0.1f), CircleShape)
+                                    .couiClickable(shape = CircleShape) {
+                                        scope.launch {
+                                            state.deleteShift(shift.id)
+                                            toast.show("已删除 ${WorkTime.formatMinutes(shift.paidMinutes(now))}")
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CouiIcon(CouiIcons.Trash, tint = colors.danger, size = 15.dp)
+                            }
                         },
                         onClick = {
                             overlay.show {

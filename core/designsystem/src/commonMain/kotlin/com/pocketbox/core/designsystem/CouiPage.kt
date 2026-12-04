@@ -32,6 +32,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -79,7 +81,15 @@ fun CouiPage(
     // 浮动按钮（大号 44dp）会压住列表最后一项，内容底部要额外让出它的高度与间距
     val floatingSlot = if (floating != null) 56.dp else 0.dp
 
-    Box(modifier.fillMaxSize().background(colors.page)) {
+    // 玻璃模式给页面铺一层极淡的强调色渐变：导航条、面板透下来才有东西可看，
+    // 否则半透明的白玻璃压在纯白底上还是白的。关闭时仍是原来的纯色底。
+    val pageBrush: Brush = if (CouiTheme.isGlass) {
+        Brush.verticalGradient(listOf(colors.pageSheen, colors.page, colors.page))
+    } else {
+        SolidColor(colors.page)
+    }
+
+    Box(modifier.fillMaxSize().background(pageBrush)) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
