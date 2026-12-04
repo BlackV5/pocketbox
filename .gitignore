@@ -32,3 +32,5 @@ artifacts/
 # aapt2 净化外壳的编译产物与二进制（由 tools/build-apk.sh 自动生成）
 tools/aapt2-launder/classes/
 tools/aapt2-launder/aapt2-real.exe
+# 净化时的明文临时副本（各模块根目录下）
+.aapt2-shim/

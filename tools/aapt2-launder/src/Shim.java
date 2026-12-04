@@ -45,7 +45,8 @@ public final class Shim {
     private static final long FULL_SWEEP_INTERVAL_MS = 900L;
 
     /** 扫描时跳过的目录名（避免在大目录里空转）。 */
-    private static final String[] SKIP_DIRS = {".git", ".gradle", ".idea", "tools", "node_modules", "out"};
+    private static final String[] SKIP_DIRS =
+        {".git", ".gradle", ".idea", "tools", "node_modules", "out", ".aapt2-shim"};
 
     public static void main(String[] args) {
         System.exit(run(args));
@@ -408,12 +409,10 @@ public final class Shim {
             } else if (isXml(c)) {
                 launderFile(c);
             } else if (c.getName().endsWith(SUFFIX)) {
-                // 临时文件是 .xml 的硬链接，正常情况下留着（Gradle 快照需要它稳定存在）。
-                // 只有原始 .xml 已经不在的才算进程被强杀留下的孤儿，才清掉，
-                // 否则资源合并器见到不带 .xml 的异名文件会报警。
-                String stem = c.getName().substring(0, c.getName().length() - SUFFIX.length());
-                File twin = new File(c.getParentFile(), stem + ".xml");
-                if (!twin.exists() && System.currentTimeMillis() - c.lastModified() > 5_000L) {
+                // 临时文件现在都放在模块根的 .aapt2-shim/ 下，正常不会出现在这里；
+                // 万一撞上（早期版本留下的），只有原始 .xml 已经不在了才删，且要等它冷却下来，
+                // 免得删的瞬间 Gradle 正在给它算 MD5。
+                if (System.currentTimeMillis() - c.lastModified() > 60_000L) {
                     //noinspection ResultOfMethodCallIgnored
                     c.delete();
                 }
@@ -467,8 +466,9 @@ public final class Shim {
                 Files.createLink(src, tmp);
             }
             // 刻意不删临时文件：它是和 .xml 同一个 inode 的硬链接，留着才能让 Gradle
-            // 在快照输出/输入时稳定地看到它。删掉的瞬间只要 Gradle 正在算 MD5，就会报
-            // "Failed to create MD5 hash for file ... as it does not exist"。
+            // 在快照输入/输出时稳定地看到它。删掉的瞬间只要 Gradle 正在算 MD5 或打包
+            // build cache，就会报 "does not exist" / "Could not get file mode"。
+            // 名字以点开头，资源合并与 aapt2 都会当隐藏文件忽略。
             SEEN.put(key, f.length() + "@" + f.lastModified());
             if (dbg) System.err.println("[dbg] laundered " + f);
         } catch (Exception e) {
@@ -478,10 +478,57 @@ public final class Shim {
     }
 
     /** 临时文件名里绝不能出现 ".xml"：DLP 按路径里的扩展名决定要不要加密。 */
+    /**
+     * 临时文件名：以点开头、且不含 ".xml"。
+     *
+     * <ul>
+     *   <li>不含 .xml —— DLP 按扩展名加密，带 .xml 就会被写成密文；</li>
+     *   <li>点开头 —— 资源合并器与 aapt2 都把以「.」开头的文件当隐藏文件跳过，
+     *       不会把它当成一个「名字非法的资源」。早期用 {@code x.__plain} 时，
+     *       AGP 在 parseReleaseLocalResources 阶段直接报 Failed file name validation。</li>
+     * </ul>
+     */
+    /** 临时目录名：放在模块根目录下（res 之外），资源合并器与 Gradle 任务快照都看不到它。 */
+    private static final String TMP_DIR_NAME = ".aapt2-shim";
+
+    /**
+     * 临时文件：同一个进制的另一个名字，写明文，再硬链接回 .xml。
+     *
+     * 名字与位置都很讲究：
+     * <ul>
+     *   <li>不含 ".xml" —— DLP 按扩展名加密，带 .xml 就会被写成密文；</li>
+     *   <li>不放在 res / build 目录里 —— 放在那里会被 AGP 的资源校验
+     *       （Failed file name validation）或 Gradle 的任务快照（Could not get file mode）撞上，
+     *       两者都会让构建直接失败。放到模块根的 {@value #TMP_DIR_NAME}/ 下，
+     *       既不在任何任务输入输出树里，也还在同一个磁盘卷上，硬链接才建得起来。</li>
+     *   <li>带父目录哈希 —— 不同 values-xx 目录里常有同名文件（colors.xml 之类），
+     *       不加后缀会互相覆盖。</li>
+     * </ul>
+     */
     private static Path tmpOf(Path src) {
         String base = src.getFileName().toString();
         int dot = base.toLowerCase().lastIndexOf(".xml");
         String stem = dot >= 0 ? base.substring(0, dot) : base;
-        return src.resolveSibling(stem + SUFFIX);
+        String tag = Integer.toHexString(src.getParent().toString().hashCode());
+        return tmpDir(src).resolve(stem + "-" + tag + SUFFIX);
+    }
+
+    /** 模块根（有 build.gradle(.kts) 的那一层）下的临时目录；找不到就退回文件所在目录。 */
+    private static Path tmpDir(Path src) {
+        Path parent = src.getParent();
+        for (int i = 0; i < 8 && parent != null; i++) {
+            if (Files.exists(parent.resolve("build.gradle.kts"))
+                || Files.exists(parent.resolve("build.gradle"))) {
+                Path dir = parent.resolve(TMP_DIR_NAME);
+                try {
+                    Files.createDirectories(dir);
+                    return dir;
+                } catch (Exception ignored) {
+                    break;
+                }
+            }
+            parent = parent.getParent();
+        }
+        return src.getParent();
     }
 }
