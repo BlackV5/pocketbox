@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  浅色（日间）主题。之前只在 values-night 里定义了 Theme.PocketBox，
+  日间配置下这个 style 没有可匹配的条目，Activity 会退回到系统默认主题：
+  启动底色、状态栏图标配色都不受控，某些 ROM 上还会带出一条深色标题栏。
+  这里补上与夜间一一对应的日间版本，除图标配色外完全一致。
+-->
+<resources>
+    <style name="Theme.PocketBox" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

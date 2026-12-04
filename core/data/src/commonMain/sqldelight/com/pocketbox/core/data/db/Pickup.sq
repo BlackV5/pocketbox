@@ -1,0 +1,90 @@
+CREATE TABLE station (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    number INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    keywords TEXT NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE pickup (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    station_id INTEGER NOT NULL,
+    code TEXT NOT NULL,
+    shelf TEXT NOT NULL DEFAULT '',
+    phone_tail TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'MANUAL',
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    received_at INTEGER NOT NULL,
+    picked_at INTEGER,
+    raw_sms TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX pickup_status_index ON pickup(status);
+
+countStations:
+SELECT COUNT(*) FROM station;
+
+selectStations:
+SELECT * FROM station ORDER BY sort_order ASC, number ASC;
+
+selectStationById:
+SELECT * FROM station WHERE id = :id;
+
+insertStation:
+INSERT INTO station(number, name, keywords, sort_order) VALUES (:number, :name, :keywords, :sortOrder);
+
+updateStation:
+UPDATE station SET number = :number, name = :name, keywords = :keywords, sort_order = :sortOrder WHERE id = :id;
+
+deleteStation:
+DELETE FROM station WHERE id = :id;
+
+maxStationNumber:
+SELECT COALESCE(MAX(number), 0) FROM station;
+
+countPickups:
+SELECT COUNT(*) FROM pickup;
+
+countPickupsByStatus:
+SELECT COUNT(*) FROM pickup WHERE status = :status;
+
+selectPickupsByStatus:
+SELECT * FROM pickup WHERE status = :status ORDER BY received_at DESC, id DESC;
+
+selectAllPickups:
+SELECT * FROM pickup ORDER BY received_at DESC, id DESC;
+
+selectPickupByCode:
+SELECT * FROM pickup WHERE code = :code AND status = 'PENDING' LIMIT 1;
+
+insertPickup:
+INSERT INTO pickup(station_id, code, shelf, phone_tail, note, source, status, received_at, picked_at, raw_sms)
+VALUES (:stationId, :code, :shelf, :phoneTail, :note, :source, :status, :receivedAt, NULL, :rawSms);
+
+updatePickupStation:
+UPDATE pickup SET station_id = :stationId, shelf = :shelf, phone_tail = :phoneTail, note = :note WHERE id = :id;
+
+markPicked:
+UPDATE pickup SET status = 'PICKED', picked_at = :pickedAt WHERE id = :id;
+
+markPending:
+UPDATE pickup SET status = 'PENDING', picked_at = NULL WHERE id = :id;
+
+deletePickup:
+DELETE FROM pickup WHERE id = :id;
+
+deletePickups:
+DELETE FROM pickup WHERE id IN ?;
+
+deletePickedBefore:
+DELETE FROM pickup WHERE status = 'PICKED' AND picked_at IS NOT NULL AND picked_at < :before;
+
+deleteAllPickups:
+DELETE FROM pickup;
+
+deleteAllStations:
+DELETE FROM station;
+
+lastPickupId:
+SELECT last_insert_rowid();

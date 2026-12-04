@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 13 主题图标：单色剪影，与前景同一套几何。
+  系统只取 alpha 通道再上色，所以这里统一填黑，锁扣不挖洞（剪影更干净）。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:pathData="M44,42 V35 A9,9 0 0 1 62,35 V42"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M32,39 H76 A5,5 0 0 1 81,44 A5,5 0 0 1 76,49 H32 A5,5 0 0 1 27,44 A5,5 0 0 1 32,39 Z"
+        android:fillColor="#FF000000" />
+    <path
+        android:pathData="M34,52 H74 A3,3 0 0 1 77,55 V71 A8,8 0 0 1 69,79 H39 A8,8 0 0 1 31,71 V55 A3,3 0 0 1 34,52 Z"
+        android:fillColor="#FF000000" />
+</vector>

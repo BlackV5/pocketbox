@@ -1,0 +1,116 @@
+CREATE TABLE ledger (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    currency_symbol TEXT NOT NULL
+);
+
+CREATE TABLE account (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    balance_cents INTEGER NOT NULL DEFAULT 0,
+    icon_key TEXT NOT NULL DEFAULT 'wallet',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    archived INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE category (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    parent_id INTEGER,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    icon_key TEXT NOT NULL DEFAULT 'tag',
+    color_argb INTEGER NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE entry (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    account_id INTEGER NOT NULL,
+    target_account_id INTEGER,
+    category_id INTEGER,
+    note TEXT NOT NULL DEFAULT '',
+    occurred_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX entry_occurred_index ON entry(occurred_at);
+
+countLedgers:
+SELECT COUNT(*) FROM ledger;
+
+selectLedger:
+SELECT * FROM ledger ORDER BY id LIMIT 1;
+
+insertLedger:
+INSERT INTO ledger(name, currency_symbol) VALUES (:name, :currencySymbol);
+
+updateLedgerCurrency:
+UPDATE ledger SET currency_symbol = :currencySymbol;
+
+countAccounts:
+SELECT COUNT(*) FROM account;
+
+selectAccounts:
+SELECT * FROM account WHERE archived = 0 ORDER BY sort_order ASC, id ASC;
+
+selectAccountById:
+SELECT * FROM account WHERE id = :id;
+
+insertAccount:
+INSERT INTO account(name, type, balance_cents, icon_key, sort_order, archived)
+VALUES (:name, :type, :balanceCents, :iconKey, :sortOrder, 0);
+
+updateAccountBalance:
+UPDATE account SET balance_cents = :balanceCents WHERE id = :id;
+
+countCategories:
+SELECT COUNT(*) FROM category;
+
+selectCategories:
+SELECT * FROM category ORDER BY sort_order ASC, id ASC;
+
+selectCategoriesByKind:
+SELECT * FROM category WHERE kind = :kind ORDER BY sort_order ASC, id ASC;
+
+insertCategory:
+INSERT INTO category(parent_id, name, kind, icon_key, color_argb, sort_order)
+VALUES (:parentId, :name, :kind, :iconKey, :colorArgb, :sortOrder);
+
+countEntries:
+SELECT COUNT(*) FROM entry;
+
+selectEntriesBetween:
+SELECT * FROM entry WHERE occurred_at >= :from AND occurred_at < :to ORDER BY occurred_at DESC, id DESC;
+
+selectEntriesFrom:
+SELECT * FROM entry WHERE occurred_at >= :from ORDER BY occurred_at DESC, id DESC;
+
+selectEntryById:
+SELECT * FROM entry WHERE id = :id;
+
+insertEntry:
+INSERT INTO entry(kind, amount_cents, account_id, target_account_id, category_id, note, occurred_at, created_at)
+VALUES (:kind, :amountCents, :accountId, :targetAccountId, :categoryId, :note, :occurredAt, :createdAt);
+
+updateEntry:
+UPDATE entry SET kind = :kind, amount_cents = :amountCents, account_id = :accountId,
+    target_account_id = :targetAccountId, category_id = :categoryId, note = :note, occurred_at = :occurredAt
+WHERE id = :id;
+
+deleteEntry:
+DELETE FROM entry WHERE id = :id;
+
+deleteAllEntries:
+DELETE FROM entry;
+
+deleteAllAccounts:
+DELETE FROM account;
+
+deleteAllCategories:
+DELETE FROM category;
+
+lastInsertedId:
+SELECT last_insert_rowid();

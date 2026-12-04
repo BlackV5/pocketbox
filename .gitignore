@@ -1,0 +1,34 @@
+# Gradle / Kotlin
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+.kotlin/
+local.properties
+
+# Android
+*.apk
+*.aab
+*.keystore
+*.jks
+captures/
+.cxx/
+
+# IDE
+.idea/
+*.iml
+*.iws
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 编辑器/工具链产生的临时文件
+*.log
+*.hprof
+out/
+artifacts/
+
+# aapt2 净化外壳的编译产物与二进制（由 tools/build-apk.sh 自动生成）
+tools/aapt2-launder/classes/
+tools/aapt2-launder/aapt2-real.exe
