@@ -58,9 +58,27 @@ jobs:
           chmod +x gradlew   # Windows 上提交可能丢掉可执行位
           ./gradlew :core:model:testDebugUnitTest :core:data:testDebugUnitTest --stacktrace
 
-      - name: Assemble APKs
-        # release 是自用包（复用 debug 签名，可直接覆盖安装）；debug 只用来验证可编译
-        run: ./gradlew :composeApp:assembleRelease :composeApp:assembleDebug --stacktrace
+      - name: Assemble release
+        # release 是自用包（复用 debug 签名，可直接覆盖安装）
+        run: |
+          set -o pipefail
+          ./gradlew :composeApp:assembleRelease --stacktrace --console=plain 2>&1 | tee assemble.log
+
+      - name: Report build failure
+        # 日志要仓库写权限才能下载，这里把关键段落打成 annotation，公开也能看到
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import re
+          try:
+              txt = open('assemble.log', encoding='utf-8', errors='replace').read()
+          except FileNotFoundError:
+              raise SystemExit(0)
+          m = re.search(r'What went wrong:(.{0,4000})', txt, re.S)
+          block = m.group(1) if m else txt[-3000:]
+          for i in range(0, len(block), 900):
+              print('::error::' + block[i:i + 900].replace('\n', ' | '))
+          PY
 
       - name: Collect APK
         run: |
