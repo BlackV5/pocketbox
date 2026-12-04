@@ -43,6 +43,9 @@ import com.pocketbox.core.designsystem.CouiTheme
 import com.pocketbox.core.designsystem.CouiTopNavigation
 import com.pocketbox.core.designsystem.LocalCouiOverlay
 import com.pocketbox.core.designsystem.LocalCouiPageMetrics
+import com.pocketbox.core.designsystem.LocalHazeState
+import com.pocketbox.core.designsystem.couiHazeSource
+import com.pocketbox.core.designsystem.rememberCouiHazeState
 import com.pocketbox.core.designsystem.rememberCouiOverlayState
 import com.pocketbox.core.model.NavPosition
 import com.pocketbox.core.model.ThemeMode
@@ -92,6 +95,9 @@ fun App(platform: Platform = remember { createPlatform() }) {
 
         val overlay = rememberCouiOverlayState()
         val toast = remember { ToastState() }
+        // 玻璃的模糊源：整个页面（Pager）录一层，导航条 / 面板 / 对话框都从这里取样。
+        // 关了玻璃或系统低于 Android 12 时是 null，玻璃件自动退回纯色。
+        val hazeState = rememberCouiHazeState(glass)
 
         val density = LocalDensity.current
         val topInset = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
@@ -154,18 +160,23 @@ fun App(platform: Platform = remember { createPlatform() }) {
             LocalCouiPageMetrics provides metrics,
             LocalCouiOverlay provides overlay,
             LocalToast provides toast,
+            LocalHazeState provides hazeState,
         ) {
             Box(Modifier.fillMaxSize().background(CouiTheme.colors.page)) {
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.fillMaxSize(),
-                    beyondViewportPageCount = 1,
-                ) { page ->
-                    when (AppTab.entries[page]) {
-                        AppTab.Ledger -> LedgerScreen(state = state)
-                        AppTab.Pickup -> PickupScreen(state = state)
-                        AppTab.Work -> WorkScreen(state = state)
-                        AppTab.Settings -> SettingsScreen(state = state)
+                // 只把「页面内容」录进模糊源：导航条、浮层、对话框都是它的兄弟节点，
+                // 在源外面采样才不会采到自己（采到自己会出脏帧 / 递归）。
+                Box(Modifier.fillMaxSize().couiHazeSource()) {
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize(),
+                        beyondViewportPageCount = 1,
+                    ) { page ->
+                        when (AppTab.entries[page]) {
+                            AppTab.Ledger -> LedgerScreen(state = state)
+                            AppTab.Pickup -> PickupScreen(state = state)
+                            AppTab.Work -> WorkScreen(state = state)
+                            AppTab.Settings -> SettingsScreen(state = state)
+                        }
                     }
                 }
 

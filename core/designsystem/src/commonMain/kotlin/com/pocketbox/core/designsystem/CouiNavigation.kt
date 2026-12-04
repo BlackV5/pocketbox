@@ -50,10 +50,10 @@ fun CouiBottomNavigation(
             .fillMaxWidth()
             .height(CouiTheme.dimens.navHeight)
             // 导航条是压在内容上的浮层，是玻璃材质最该出现的地方：
-            // 开启后透出底下滚过去的列表，关闭时仍是原来的不透明卡片。
+            // 开启后透出底下滚过去的列表（真实模糊，Haze），关闭时仍是原来的不透明卡片。
             .then(
                 if (CouiTheme.isGlass) {
-                    Modifier.glassSurface(shape)
+                    Modifier.liquidGlass(shape, elevation = 20.dp)
                 } else {
                     Modifier
                         .floatingHalo(shape, elevation = 18.dp)
@@ -91,7 +91,7 @@ fun CouiTopNavigation(
             .height(52.dp)
             .then(
                 if (CouiTheme.isGlass) {
-                    Modifier.glassSurface(shape, halo = false)
+                    Modifier.liquidGlass(shape, halo = false, elevation = 0.dp)
                 } else {
                     Modifier.background(colors.card, shape)
                 },

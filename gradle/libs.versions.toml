@@ -7,6 +7,9 @@ datetime = "0.6.2"
 serialization = "1.13.0"
 sqldelight = "2.4.1"
 miuix = "0.9.1"
+# haze 2.x 的 klib 由 Kotlin 2.4 编译，本项目是 2.3.x，读不了；
+# 1.7.2 是最后一个「Compose 依赖 <= 1.10、Kotlin stdlib 2.2」的版本，能被 2.3.21 消费。
+haze = "1.7.2"
 activityCompose = "1.10.1"
 coreKtx = "1.16.0"
 compileSdk = "37"
@@ -24,6 +27,7 @@ sqldelight-runtime = { module = "app.cash.sqldelight:runtime", version.ref = "sq
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix" }
+haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

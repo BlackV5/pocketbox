@@ -170,8 +170,23 @@ fun CouiSheet(
             .fillMaxWidth()
             .heightIn(max = maxHeight)
             .onGloballyPositioned { overlay.reportSheetHeight(it.size.height.toFloat()) }
-            .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
-            .background(colors.page)
+            .then(
+                // 面板浮在模糊源之上（浮层宿主在页面之外），可以放心吃真实模糊；
+                // veil 把不透明度提上来，面板里的长文本才不会花。
+                if (CouiTheme.isGlass) {
+                    Modifier.liquidGlass(
+                        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+                        tint = colors.page,
+                        halo = false,
+                        radius = 30.dp,
+                        veil = 0.26f,
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                        .background(colors.page)
+                },
+            )
             .imePadding()
             .navigationBarsPadding(),
     ) {
@@ -243,7 +258,7 @@ fun CouiConfirmDialog(
             .fillMaxWidth()
             .then(
                 if (CouiTheme.isGlass) {
-                    Modifier.glassSurface(shape)
+                    Modifier.liquidGlass(shape, elevation = 24.dp, radius = 26.dp, veil = 0.30f)
                 } else {
                     Modifier
                         .floatingHalo(shape, elevation = 24.dp)
