@@ -111,17 +111,17 @@
 | 列 | 类型 | 说明 |
 | --- | --- | --- |
 | `id` | INTEGER PK | |
-| `started_at` | INTEGER | 上班时间（毫秒），按它归入自然日 |
-| `ended_at` | INTEGER NULL | 下班时间；`NULL` 表示正在计时 |
-| `break_minutes` | INTEGER | 休息扣除分钟数，默认 0 |
+| `started_at` | INTEGER | 开工时间（毫秒），按它归入自然日，也决定列表里的时段显示 |
+| `ended_at` | INTEGER NULL | 开工时间 + 时长；`NULL` 只出现在历史数据里（按 `now` 计算） |
+| `break_minutes` | INTEGER | 休息扣除分钟数，默认 0；新记录一律为 0（时长即计薪时长） |
 | `hourly_rate_cents` | INTEGER | **当时的**时薪（分），改默认时薪不影响历史 |
 | `note` | TEXT | 备注（哪个店 / 哪条线） |
 
-索引：`work_shift_started_index(started_at)`，月度查询与「进行中」查询都靠它。
+索引：`work_shift_started_index(started_at)`，月度查询靠它。
 
-收入是算出来的，不落库：`paidMinutes = (end - start) / 60000 - break`，
-`pay = round(paidMinutes × hourlyRateCents / 60)`。时长与收入都带 `now` 参数，
-进行中的班次每秒重算一次，不需要定时写库。
+界面按「日期 + 开工时刻 + 时长」录入，由 `WorkShift.of(...)` 一次性算出 `started_at` 与 `ended_at`，
+跨夜不需要特殊处理。收入仍不落库：
+`paidMinutes = (end - start) / 60000 - break`，`pay = round(paidMinutes × hourlyRateCents / 60)`。
 
 数据库版本从 1 升到 2，迁移脚本 `1.sqm` 只做 `CREATE TABLE work_shift` + 索引；
 全新安装由 `Schema.create` 直接建表，两边结构保持一致。

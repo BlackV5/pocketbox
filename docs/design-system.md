@@ -89,7 +89,7 @@ CouiTheme(darkTheme = dark, accent = CouiAccent.of(settings.accentId)) { ... }
 | `StatusPill` / `IconTile` | 同上 | 状态胶囊、行首图标底板 |
 | `CouiBottomNavigation` / `CouiTopNavigation` | CouiNavigation.kt | 底部悬浮导航条 / 顶部分段导航 |
 | `CouiPage` | CouiPage.kt | 大标题（含 subtitle 与 actions）+ 列表 + 浮动按钮。不再有滚动时浮出的第二条标题栏；`floatingLift` 传页面内底部条带的实测高度，浮动按钮自动抬到条带之上 |
-| `CouiSheet` footer | CouiOverlays.kt | 底部固定区。工时页的打卡结算与补录把它当「按钮区 + 实时收入预览」，记账页用它钉住金额与键盘 |
+| `CouiSheet` footer | CouiOverlays.kt | 底部固定区。工时页的补录面板把它当「按钮区 + 实时收入预览」，记账页用它钉住金额与键盘 |
 | `CouiSheet` / `CouiConfirmDialog` | CouiOverlays.kt | 半屏面板与破坏性操作确认。`footer` 是钉在底部的固定区（记一笔把金额读数 + 数字键盘放在这里） |
 | `CouiDonut` / `CouiBarChart` / `CouiProgressBar` / `CouiEmptyState` | CouiCharts.kt | 分类占比、月度趋势、预算进度、空态 |
 
