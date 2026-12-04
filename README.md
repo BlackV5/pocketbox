@@ -17,7 +17,7 @@ Kotlin Multiplatform + Compose Multiplatform，UI 基于 [Miuix](https://github.
 
 **工时** —— 直接填时薪、点工作时长（1/2/4/8/10/12 小时或自定义），一键记一笔并当场看到金额；日期可选今天/昨天/前天或月历里任一天。收入 = `时长 ÷ 60 × 时薪`，每笔保存**当时的时薪快照**，改默认值不影响历史。下面是一整张月历，每格显示当天的**金额或工时**（右上角切换），点某天看明细、也能在那天补一笔。工时收入只做估算，不自动写进账本。
 
-**设置** —— 主题、强调色与液态玻璃材质（自动 / 开启 / 关闭，HyperOS 设备自动开启）、导航栏位置（顶/底）、启动页面、货币符号、默认时薪、取件码识别规则、软件更新（镜像源可换）、数据导出与 WebDAV 备份、关于与项目主页。
+**设置** —— 主题、强调色与液态玻璃材质（自动 / 开启 / 关闭，HyperOS 设备自动开启；导航条、对话框、半屏面板用 [Haze](https://github.com/chrisbanes/haze) 做**真实背景模糊**，Android 12 以下自动退回半透明材质）、导航栏位置（顶/底）、启动页面、货币符号、默认时薪、取件码识别规则、软件更新（镜像源可换，项目主页入口也在这里）、数据导出与 WebDAV 备份、关于。
 
 ## 构建
 
@@ -32,12 +32,22 @@ Kotlin Multiplatform + Compose Multiplatform，UI 基于 [Miuix](https://github.
 
 ```bash
 ./gradlew :core:model:testDebugUnitTest :core:data:testDebugUnitTest   # 单测
-./gradlew :composeApp:assembleRelease                                  # 装机包（复用 debug 签名，可覆盖安装）
+./gradlew :composeApp:assembleRelease                                  # 装机包（固定签名，可覆盖安装）
 ```
 
-release 开 R8 与资源压缩，产物约 1.4 MB；debug 约 9.6 MB，`debuggable` 进程在 ART 上会关掉大量优化，**测流畅度请只用 release**。
+release 开 R8 与资源压缩，产物约 1.5 MB；debug 约 9.6 MB，`debuggable` 进程在 ART 上会关掉大量优化，**测流畅度请只用 release**。
 
-CI 见 [`.github/workflows/android.yml`](.github/workflows/android.yml)：跑单测 → 打包 → 按版本号命名产物（`pocketbox-v1.8.0.apk`）→ 上传；打 tag 时自动建 Release 并附上同名 APK。
+CI 见 [`.github/workflows/android.yml`](.github/workflows/android.yml)：跑单测 → 打包 → 按版本号命名产物（`pocketbox-v1.9.0.apk`）→ 上传；打 tag 时自动建 Release 并附上同名 APK。
+
+### 签名
+
+`keys/pocketbox.jks` **随仓库提交**，本机与 CI 都用它签 release，所以任何一处出的包都能覆盖另一处装的包。
+
+这不是疏忽。以前 release 直接沿用 AGP 的 debug 签名，而 debug keystore 是「谁构建谁生成」的：本机一把、GitHub runner 每次跑作业又新生成一把，指纹不同，覆盖安装必然报「签名不同、无法安装」。自签名侧载应用没别的办法，只能把钥匙固定下来。
+
+这把钥匙没有任何保密价值（`storePassword` / `keyPassword` 都写在 `composeApp/build.gradle.kts` 里，别名 `androiddebugkey`），它只负责「同一个应用的更新装得上」。**不要拿它签别的应用，也不要上架任何商店**；真要发布请换一把自己的钥匙，代价是老用户需要卸载重装一次（先导出备份）。
+
+从旧的 debug 签名版本升上来时，如果仍提示签名冲突，说明机器上装的是另一把钥匙签的包：卸载一次再装即可，数据用「导出备份」→「导入」搬过去。
 
 > **本机特例**：这台开发机装了按后缀加密的 DLP 代理，`.xml` 落盘即密文，`aapt2` 读到密文会报 `not well-formed`。为此仓库里有一个 aapt2 外壳（`tools/aapt2-launder/`）与包装脚本 `tools/build-apk.sh`，原理与坑见 [该目录的 README](tools/aapt2-launder/README.md)。正常环境或 CI **不需要**它，直接 `./gradlew` 即可。
 

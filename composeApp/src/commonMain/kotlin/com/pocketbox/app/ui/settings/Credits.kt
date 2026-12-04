@@ -49,6 +49,12 @@ object Credits {
             url = "https://github.com/miuix-kotlin-multiplatform/miuix",
         ),
         CreditEntry(
+            name = "Haze",
+            detail = "1.7.2 · 液态玻璃的背景模糊",
+            license = "Apache-2.0",
+            url = "https://github.com/chrisbanes/haze",
+        ),
+        CreditEntry(
             name = "KotlinX Coroutines",
             detail = "1.11.0 · 协程与异步任务",
             license = "Apache-2.0",
@@ -128,6 +134,16 @@ object Credits {
 object Changelog {
 
     val entries: List<ChangelogEntry> = listOf(
+        ChangelogEntry(
+            version = "1.9.0",
+            date = "2026-12-04",
+            summary = "玻璃换成真实背景模糊，签名固定，项目主页归到更新",
+            items = listOf(
+                "液态玻璃：接入 Haze，导航条、对话框、半屏面板不再只是半透明，而是真正模糊背后的列表（Android 12 以下自动降级为半透明）",
+                "签名：release 改用仓库里那把固定钥匙，本机与 CI 出的包指纹一致，覆盖安装不再报「签名不同」",
+                "设置：项目主页移到「软件更新」栏，和检查更新、下载镜像放在一起",
+            ),
+        ),
         ChangelogEntry(
             version = "1.8.0",
             date = "2026-12-04",

@@ -305,7 +305,7 @@ fun SettingsScreen(state: PocketBoxAppState) {
                 CouiRow(
                     title = "当前版本",
                     subtitle = "${state.platform.appVersion} · ${state.platform.osName}",
-                    position = cardListPositionOf(0, 5),
+                    position = cardListPositionOf(0, 6),
                 )
                 CouiRow(
                     title = "检查更新",
@@ -314,7 +314,7 @@ fun SettingsScreen(state: PocketBoxAppState) {
                         pending != null -> "发现 v${pending.version} · 当前 ${state.platform.appVersion}"
                         else -> "${AppConfig.GITHUB_OWNER}/${AppConfig.GITHUB_REPO} · 只读版本号"
                     },
-                    position = cardListPositionOf(1, 5),
+                    position = cardListPositionOf(1, 6),
                     trailing = {
                         if (checking) {
                             StatusPill(text = "检查中", tone = StatusTone.Accent)
@@ -333,7 +333,7 @@ fun SettingsScreen(state: PocketBoxAppState) {
                 CouiRow(
                     title = "更新日志",
                     subtitle = "最新 v${Changelog.entries.first().version} · ${Changelog.entries.first().date}",
-                    position = cardListPositionOf(2, 5),
+                    position = cardListPositionOf(2, 6),
                     showArrow = true,
                     onClick = {
                         overlay.show {
@@ -347,13 +347,24 @@ fun SettingsScreen(state: PocketBoxAppState) {
                 CouiRow(
                     title = "GitHub 下载镜像",
                     subtitle = settings.mirrorDisplayName,
-                    position = cardListPositionOf(3, 5),
+                    position = cardListPositionOf(3, 6),
                     showArrow = true,
                     onClick = {
                         overlay.show {
                             MirrorSheet(state = state, onClose = { overlay.dismiss() })
                         }
                     },
+                )
+                // 项目主页归到「软件更新」：找新版、看源码、提 issue 是同一件事
+                CouiRow(
+                    title = "项目主页",
+                    subtitle = AppConfig.GITHUB_URL.removePrefix("https://"),
+                    position = cardListPositionOf(4, 6),
+                    showArrow = true,
+                    trailing = {
+                        CouiIcon(icon = CouiIcons.ArrowUpRight, tint = colors.textTertiary, size = 15.dp)
+                    },
+                    onClick = { state.platform.openUrl(AppConfig.GITHUB_URL) },
                 )
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     Box(
@@ -476,28 +487,18 @@ fun SettingsScreen(state: PocketBoxAppState) {
                 CouiRow(
                     title = "应用",
                     subtitle = "${AppConfig.APP_NAME} · 记账 + 取件码 + 工时",
-                    position = cardListPositionOf(0, 4),
-                )
-                CouiRow(
-                    title = "项目主页",
-                    subtitle = AppConfig.GITHUB_URL.removePrefix("https://"),
-                    position = cardListPositionOf(1, 4),
-                    showArrow = true,
-                    trailing = {
-                        CouiIcon(icon = CouiIcons.ArrowUpRight, tint = colors.textTertiary, size = 15.dp)
-                    },
-                    onClick = { state.platform.openUrl(AppConfig.GITHUB_URL) },
+                    position = cardListPositionOf(0, 3),
                 )
                 CouiRow(
                     title = "数据存放",
                     subtitle = "本机 SQLite + 系统偏好，没有账号、后端与遥测",
-                    position = cardListPositionOf(2, 4),
+                    position = cardListPositionOf(1, 3),
                 )
                 // 依赖与致谢合成一个入口：两份清单都不短，常驻会把设置页拉得很长
                 CouiRow(
                     title = "开源依赖与致谢",
                     subtitle = "${Credits.dependencies.size} 个依赖 · ${Credits.references.size} 个参考项目 · 许可说明",
-                    position = cardListPositionOf(3, 4),
+                    position = cardListPositionOf(2, 3),
                     showArrow = true,
                     onClick = {
                         overlay.show {

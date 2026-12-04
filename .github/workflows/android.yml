@@ -80,10 +80,25 @@ jobs:
           ./gradlew :core:model:testDebugUnitTest :core:data:testDebugUnitTest --stacktrace
 
       - name: Assemble release
-        # release 是自用包（复用 debug 签名，可直接覆盖安装）
+        # release 是自用包（用仓库里的固定钥匙签名，可直接覆盖安装）
         run: |
+          # 钥匙缺失时 debug 签名会顶上来，产出的包和本机互不兼容 —— 直接挡住，
+          # 免得发布一个「装了覆盖不掉」的包（原因见 README「签名」）。
+          test -f keys/pocketbox.jks || { echo "::error::缺少 keys/pocketbox.jks，拒绝用 debug 签名打包"; exit 1; }
+          keytool -list -keystore keys/pocketbox.jks -storepass android | tail -n +1
           set -o pipefail
           ./gradlew :composeApp:assembleRelease --stacktrace --console=plain 2>&1 | tee assemble.log
+
+      - name: Verify APK signature
+        # 指纹固定成常量：一旦哪天签名配置被改回 debug，覆盖安装会全线失败，
+        # 这里要在发布前拦住，而不是等用户装不上才发现。
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          APK=$(find composeApp/build/outputs/apk -name '*.apk' | head -1)
+          "$APKSIGNER" verify --print-certs "$APK" | grep -i "SHA-256"
+          EXPECT=8dc4b97d07a8b2f6fdafe6649fd027f96b4af0c1b51caa8acfe9261c1bcecce5
+          "$APKSIGNER" verify --print-certs "$APK" | grep -qi "$EXPECT" \
+            || { echo "::error::APK 签名指纹与固定钥匙不一致，覆盖安装会失败"; exit 1; }
 
       - name: Report build failure
         # 日志要仓库写权限才能下载，这里把关键段落打成 annotation，公开也能看到

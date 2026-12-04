@@ -10,6 +10,9 @@ local.properties
 *.aab
 *.keystore
 *.jks
+# 例外：签名钥匙必须跟仓库一起走，否则 CI 与本机签出来的包互不兼容，
+# 覆盖安装会一直报 "签名不同"（详见 README「签名」一节）。
+!keys/pocketbox.jks
 captures/
 .cxx/
 
