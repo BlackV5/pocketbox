@@ -65,6 +65,12 @@ else
 fi
 export JAVA_TOOL_OPTIONS="-Xbootclasspath/a:$SHIM_WIN -Daapt2.shim.home=$SHIM_WIN"
 
+# ---------------------------------------------------------------- 3.4 清掉旧版临时副本
+# 早期版本的净化外壳把明文副本写在 .xml 旁边（x.__plain），AGP 扫 res 目录时会报
+# "Failed file name validation"，Gradle 打包 build cache 时还会报 "Could not get file mode"。
+# 现在副本已挪到各模块根的 .aapt2-shim/ 下，这里只是把历史遗留清一遍。
+find "$ROOT" -name "*.__plain" -not -path "*/.git/*" -delete 2>/dev/null || true
+
 # ---------------------------------------------------------------- 3.5 预检：XML 能不能读
 # 本机 DLP 加密驱动有过坏状态：所有 .xml 的 open() 永久阻塞，不报错也不超时。
 # 这时 gradle 会静静卡在 AGP 解析 SDK package.xml 上十几分钟，完全看不出原因。
